@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Code Crew · Chat Lab</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar__brand">
+        <span class="topbar__mark" aria-hidden="true">CC</span>
+        <div>
+          <h1>Chat Lab</h1>
+          <p>STOMP harness for <code>ChatController</code></p>
+        </div>
+      </div>
+      <p class="topbar__note">Local experiment · not part of the product build</p>
+    </header>
+
+    <main class="layout">
+      <div class="column">
+        <section class="card" aria-labelledby="connection-title">
+          <div class="card__head">
+            <h2 id="connection-title">Connection</h2>
+            <span id="status-badge" class="badge badge--idle">idle</span>
+          </div>
+
+          <label class="field">
+            <span class="field__label">SockJS endpoint (proxied by this dev server)</span>
+            <input id="endpoint" type="text" value="/chat" spellcheck="false" />
+          </label>
+
+          <label class="checkbox">
+            <input id="auto-reconnect" type="checkbox" checked />
+            <span>Auto-reconnect every 3s (applies on connect)</span>
+          </label>
+
+          <div class="row">
+            <button id="connect-btn" class="btn btn--primary" type="button">Connect</button>
+            <button id="disconnect-btn" class="btn" type="button" disabled>Disconnect</button>
+          </div>
+
+          <p id="status-detail" class="hint">Not connected yet.</p>
+          <p class="hint hint--muted">
+            Heartbeats: 10s in / 10s out. The backend's SockJS handshake is enabled by
+            default.
+          </p>
+          <p class="hint hint--muted">
+            Keep the relative <code>/chat</code> path: it is proxied to
+            <code>localhost:8080</code>. An absolute URL makes the request cross-origin, and
+            sockjs-client's credentialed XHR is rejected by the backend's CORS policy.
+          </p>
+        </section>
+
+        <section class="card" aria-labelledby="compose-title">
+          <div class="card__head">
+            <h2 id="compose-title">Send a chat message</h2>
+            <span class="tag">→ /app/sendMessage</span>
+          </div>
+
+          <label class="field">
+            <span class="field__label">Sender (client-supplied, unauthenticated)</span>
+            <div class="row row--tight">
+              <input id="sender" type="text" value="" placeholder="ada" spellcheck="false" />
+              <button id="random-name-btn" class="btn btn--ghost" type="button" title="Random name">
+                Shuffle
+              </button>
+            </div>
+          </label>
+
+          <label class="field">
+            <span class="field__label">uuid</span>
+            <select id="uuid-mode">
+              <option value="random">random v4 (crypto.randomUUID)</option>
+              <option value="null">null — see how the server handles it</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span class="field__label">Message</span>
+            <textarea id="message-input" rows="3" placeholder="hello crew"></textarea>
+          </label>
+
+          <div class="row">
+            <button id="send-btn" class="btn btn--primary" type="button">Send</button>
+            <span class="hint hint--muted">⌘/Ctrl + Enter</span>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="raw-title">
+          <div class="card__head">
+            <h2 id="raw-title">Send a raw frame</h2>
+            <span class="tag">any destination</span>
+          </div>
+
+          <label class="field">
+            <span class="field__label">Destination</span>
+            <input id="raw-destination" type="text" value="/app/sendMessage" spellcheck="false" />
+          </label>
+
+          <label class="field">
+            <span class="field__label">Body (JSON)</span>
+            <textarea id="raw-body" rows="4" spellcheck="false">{
+  "uuid": null,
+  "sender": "raw",
+  "message": "typed by hand"
+}</textarea>
+          </label>
+
+          <div class="row">
+            <button id="raw-send-btn" class="btn" type="button">Publish</button>
+            <span id="raw-error" class="hint hint--danger" role="status"></span>
+          </div>
+        </section>
+      </div>
+
+      <div class="column">
+        <section class="card" aria-labelledby="topics-title">
+          <div class="card__head">
+            <h2 id="topics-title">Subscriptions</h2>
+            <span id="topic-count" class="tag">0 topics</span>
+          </div>
+
+          <div class="row row--tight">
+            <input id="topic-input" type="text" value="/topic/messages" spellcheck="false" />
+            <button id="subscribe-btn" class="btn" type="button">Subscribe</button>
+          </div>
+
+          <ul id="topic-list" class="chips"></ul>
+          <p class="hint hint--muted">
+            Open this page in a second tab and subscribe to the same topic — one send, both tabs hear it.
+          </p>
+        </section>
+
+        <section class="card card--tall" aria-labelledby="transcript-title">
+          <div class="card__head">
+            <h2 id="transcript-title">Transcript</h2>
+            <div class="row row--tight">
+              <label class="checkbox checkbox--inline">
+                <input id="json-mode" type="checkbox" />
+                <span>JSON</span>
+              </label>
+              <button id="clear-transcript" class="btn btn--ghost" type="button">Clear</button>
+            </div>
+          </div>
+
+          <div id="transcript" class="transcript">
+            <p class="empty">No messages yet. Connect, subscribe to /topic/messages, then send.</p>
+          </div>
+        </section>
+
+        <section class="card card--tall" aria-labelledby="frames-title">
+          <div class="card__head">
+            <h2 id="frames-title">Frame log</h2>
+            <div class="row row--tight">
+              <select id="frame-filter">
+                <option value="all">all</option>
+                <option value="OUT">out</option>
+                <option value="IN">in</option>
+                <option value="SYS">sys</option>
+              </select>
+              <button id="clear-frames" class="btn btn--ghost" type="button">Clear</button>
+            </div>
+          </div>
+
+          <div id="frame-list" class="frames">
+            <p class="empty">Nothing yet.</p>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

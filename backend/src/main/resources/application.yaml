@@ -1,0 +1,52 @@
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          github:
+            # Client ids are public; the secret must come from the environment.
+            client-id: ${GITHUB_CLIENT_ID:Ov23lidqG4cY4gQ42QuW}
+            client-secret: ${GITHUB_CLIENT_SECRET}
+            scope: read:user,user:email
+  application:
+    name: backend
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/codecrew}
+    username: ${DB_USERNAME:codecrew}
+    password: ${DB_PASSWORD:codecrew}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+jwt:
+  # Dev fallback only. Set JWT_API_KEY in real environments.
+  api-key: ${JWT_API_KEY:Pavde+xXvyv++RI8GKxyduLwA037cMnfiFeypq4NZFg}
+  access-expiration: PT15M
+  refresh-expiration: P7D
+  issuer: codecrew
+
+app:
+  cors:
+    # 5181 is the chat-lab dev server (../chat-lab).
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,http://localhost:4200,http://localhost:5181}
+  chat:
+    # The browser cannot attach an Authorization header to the SockJS handshake,
+    # so /chat/** is open by default. STOMP CONNECT and SUBSCRIBE still require a JWT.
+    # Set APP_CHAT_INSECURE_HANDSHAKE=false to require HTTP authentication too.
+    insecure-handshake: ${APP_CHAT_INSECURE_HANDSHAKE:true}
+    # Origins allowed to open the WebSocket handshake. 5181 is the chat-lab dev server.
+    allowed-origins: ${APP_CHAT_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5181}
+  demo-data:
+    # Dev only. Seeds test1..test5@gmail.com (password test12345) and one demo
+    # workspace with all five as members. Idempotent; off by default.
+    enabled: ${APP_DEMO_DATA_ENABLED:false}
+  oauth:
+    # Where the backend sends the browser after a GitHub login/failure.
+    frontend-success-url: ${APP_OAUTH_SUCCESS_URL:http://localhost:5175/auth/callback}
+    frontend-failure-url: ${APP_OAUTH_FAILURE_URL:http://localhost:5175/auth}
+    # Lifetime of the single-use code that carries the token pair to the SPA.
+    code-ttl: ${APP_OAUTH_CODE_TTL:PT1M}
+
+
+

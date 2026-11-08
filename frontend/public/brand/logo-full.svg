@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 270" width="420" height="270" role="img" aria-label="Code Crew - Real Projects. Real Teams.">
+  <defs>
+    <linearGradient id="cc-g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7C3AED"/>
+      <stop offset="1" stop-color="#6D28D9"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(147,10)" fill="url(#cc-g)">
+    <circle cx="63" cy="14" r="10"/>
+    <circle cx="17" cy="42" r="10"/>
+    <circle cx="109" cy="42" r="10"/>
+    <polygon points="3,62 37,50 37,112 3,96" stroke-linejoin="round"/>
+    <polygon points="46,36 80,36 80,118 63,146 46,118" stroke-linejoin="round"/>
+    <polygon points="123,62 89,50 89,112 123,96" stroke-linejoin="round"/>
+  </g>
+  <text x="210" y="208" text-anchor="middle" font-family="Inter, 'Plus Jakarta Sans', system-ui, sans-serif" font-size="34" font-weight="600" letter-spacing="7" fill="#1E1B3A">CODE CREW</text>
+  <text x="210" y="238" text-anchor="middle" font-family="Inter, 'Plus Jakarta Sans', system-ui, sans-serif" font-size="12" font-weight="500" letter-spacing="3" fill="#7C3AED">REAL PROJECTS. REAL TEAMS.</text>
+</svg>
