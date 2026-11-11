@@ -124,6 +124,37 @@ class WorkspaceServiceImplTest {
     }
 
     @Test
+    void exploresWorkspacesFilteredByStatus() {
+        // Arrange
+        User owner = user("Ada Lovelace", "ada@example.com");
+        Workspace workspace = workspace(owner);
+        when(workspaceRepository.findForExplore(WorkspaceStatus.ACTIVE))
+                .thenReturn(List.of(workspace));
+
+        // Act
+        List<WorkspaceSummaryResponse> response = workspaceService.explore(WorkspaceStatus.ACTIVE);
+
+        // Assert
+        assertEquals(1, response.size());
+        assertEquals(workspace.getId(), response.getFirst().id());
+    }
+
+    @Test
+    void exploresAllWorkspacesWhenStatusIsOmitted() {
+        // Arrange
+        User owner = user("Ada Lovelace", "ada@example.com");
+        Workspace workspace = workspace(owner);
+        when(workspaceRepository.findForExplore(null)).thenReturn(List.of(workspace));
+
+        // Act
+        List<WorkspaceSummaryResponse> response = workspaceService.explore(null);
+
+        // Assert
+        assertEquals(1, response.size());
+        assertEquals(workspace.getId(), response.getFirst().id());
+    }
+
+    @Test
     void hidesWorkspaceFromNonMember() {
         // Arrange
         User owner = user("Ada Lovelace", "ada@example.com");

@@ -10,10 +10,18 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface WorkspaceRepository extends JpaRepository<Workspace, UUID> {
+
+    @Query("""
+            select w from Workspace w
+            where (:status is null or w.status = :status)
+            order by w.createdAt desc
+            """)
+    List<Workspace> findForExplore(@Param("status") WorkspaceStatus status);
 
     @Query("""
             select w from Workspace w
@@ -27,6 +35,19 @@ public interface WorkspaceRepository extends JpaRepository<Workspace, UUID> {
             @Param("userId") UUID userId,
             @Param("status") WorkspaceStatus status,
             Pageable pageable
+    );
+
+    @Query("""
+        select count(w) from Workspace w
+        where exists (
+            select 1 from WorkspaceMember m
+            where m.workspace = w and m.user.id = :userId
+        )
+        and (:status is null or w.status = :status)
+        """)
+    long countForMember(
+            @Param("userId") UUID userId,
+            @Param("status") WorkspaceStatus status
     );
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

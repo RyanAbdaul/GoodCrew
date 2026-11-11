@@ -96,11 +96,26 @@ public class WorkspaceServiceImpl implements WorkspaceService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<WorkspaceSummaryResponse> explore(WorkspaceStatus status) {
+        return workspaceRepository.findForExplore(status).stream()
+                .map(WorkspaceSummaryResponse::from)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public WorkspaceResponse get(UUID workspaceId, User currentUser) {
         Workspace workspace = requireWorkspace(workspaceId);
         requireMember(workspaceId, currentUser.getId());
 
         return WorkspaceResponse.from(workspace, membersOf(workspaceId));
+    }
+
+    @Override
+    public Integer howManyWorkspacesForThisApplicant(User applicant) {
+        return Math.toIntExact(
+                workspaceRepository.countForMember(applicant.getId(), null)
+        );
     }
 
     @Override

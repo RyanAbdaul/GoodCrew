@@ -78,6 +78,19 @@ public class WorkspaceController {
         return workspaceService.list(currentUser.getId(), status, page, size);
     }
 
+    @Operation(summary = "Explore workspaces")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Workspaces returned"),
+            @ApiResponse(responseCode = "400", description = "Invalid status"),
+            @ApiResponse(responseCode = "401", description = "Missing or invalid access token")
+    })
+    @GetMapping("/explore")
+    public List<WorkspaceSummaryResponse> explore(
+            @RequestParam(required = false) WorkspaceStatus status
+    ) {
+        return workspaceService.explore(status);
+    }
+
     @Operation(summary = "Get a workspace with its members")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Workspace detail"),

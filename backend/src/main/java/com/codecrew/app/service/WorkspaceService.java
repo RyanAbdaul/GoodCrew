@@ -25,6 +25,8 @@ public interface WorkspaceService {
             int size
     );
 
+    List<WorkspaceSummaryResponse> explore(WorkspaceStatus status);
+
     WorkspaceResponse get(UUID workspaceId, User currentUser);
 
     WorkspaceResponse update(UUID workspaceId, UpdateWorkspaceRequest request, User currentUser);
@@ -36,6 +38,8 @@ public interface WorkspaceService {
     void recordActivity(UUID workspaceId, User currentUser);
 
     List<WorkspaceMemberResponse> listMembers(UUID workspaceId, User currentUser);
+
+    Integer howManyWorkspacesForThisApplicant(User applicant);
 
     WorkspaceMemberResponse addMember(UUID workspaceId, AddMemberRequest request, User currentUser);
 

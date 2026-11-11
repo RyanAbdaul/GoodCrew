@@ -89,7 +89,7 @@ Rules:
 - DTOs are grouped per domain area, split into request and response packages:
   `dto/auth/{request,response}`, `dto/user/response`, `dto/workspace/{request,response}`,
   `dto/workspacemember/{request,response}`, `dto/removal/response`,
-  `dto/chat/{request,response}`. Cross-cutting envelopes (`ApiError`, `PageResponse`) live in
+  `dto/chat/{request,response}`, `dto/application/{request,response}`. Cross-cutting envelopes (`ApiError`, `PageResponse`) live in
   `dto/common`. Only create a request/response package when it actually contains DTOs.
 - DTOs are Java records with `jakarta.validation` annotations and static `from(...)` mappers where useful.
 - Entities: protected no-args constructor, static factory method, Lombok `@Getter` / `@Setter`.

@@ -18,6 +18,10 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
 
 jwt:
   # Dev fallback only. Set JWT_API_KEY in real environments.

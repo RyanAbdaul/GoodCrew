@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -13,6 +14,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.LinkedHashMap;
@@ -42,13 +45,28 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({WorkspaceNotFoundException.class, UserNotFoundException.class,
             WorkspaceMemberNotFoundException.class, RemovalRequestNotFoundException.class,
-            ChatMessageNotFoundException.class})
+            ChatMessageNotFoundException.class, ApplicationNotExistException.class,
+            CVNotFoundException.class})
     ResponseEntity<ApiError> handleNotFound(RuntimeException ex, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(ApiError.of(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI(), null));
     }
 
-    @ExceptionHandler({WorkspaceAccessDeniedException.class, ChatMessageAccessDeniedException.class})
+    @ExceptionHandler({NotAuthorizedToDeleteApplicationException.class,
+            NotAuthorizedToUpdateApplicationException.class})
+    ResponseEntity<ApiError> handleApplicationAuthorization(RuntimeException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ApiError.of(HttpStatus.FORBIDDEN, ex.getMessage(), request.getRequestURI(), null));
+    }
+
+    @ExceptionHandler(NotAllowedToApplyForThisWorkspace.class)
+    ResponseEntity<ApiError> handleApplicationConflict(RuntimeException ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiError.of(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI(), null));
+    }
+
+    @ExceptionHandler({WorkspaceAccessDeniedException.class, ChatMessageAccessDeniedException.class,
+            AccessDeniedException.class})
     ResponseEntity<ApiError> handleWorkspaceAccessDenied(
             RuntimeException ex,
             HttpServletRequest request
@@ -62,7 +80,8 @@ public class GlobalExceptionHandler {
             OwnershipTransferRequiredException.class, OwnershipTargetNotEligibleException.class,
             LeadManagementNotAllowedException.class, WorkspaceDeletionBlockedException.class,
             RemovalApprovalRequiredException.class, DuplicateRemovalRequestException.class,
-            RemovalRequestResolvedException.class, ApprovalAlreadyRecordedException.class})
+            RemovalRequestResolvedException.class, ApprovalAlreadyRecordedException.class,
+            ApplicantWorkspaceLimitExceededException.class})
     ResponseEntity<ApiError> handleWorkspaceConflict(RuntimeException ex, HttpServletRequest request) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ApiError.of(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI(), null));
@@ -141,6 +160,37 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
                 .body(ApiError.of(HttpStatus.METHOD_NOT_ALLOWED,
                         "HTTP method " + ex.getMethod() + " is not supported for this endpoint",
+                        request.getRequestURI(), null));
+    }
+
+    @ExceptionHandler(InvalidCvFileException.class)
+    ResponseEntity<ApiError> handleInvalidCv(
+            InvalidCvFileException ex,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.badRequest()
+                .body(ApiError.of(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI(), null));
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    ResponseEntity<ApiError> handleMissingMultipartPart(
+            MissingServletRequestPartException ex,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.badRequest()
+                .body(ApiError.of(HttpStatus.BAD_REQUEST,
+                        ex.getRequestPartName() + " must not be null",
+                        request.getRequestURI(), null));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ResponseEntity<ApiError> handleMaxUploadSize(
+            MaxUploadSizeExceededException ex,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(ApiError.of(HttpStatus.PAYLOAD_TOO_LARGE,
+                        "CV must be 5 MB or smaller",
                         request.getRequestURI(), null));
     }
 

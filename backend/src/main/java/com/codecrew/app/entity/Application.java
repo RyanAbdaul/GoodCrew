@@ -11,7 +11,14 @@ import java.util.UUID;
 @Getter
 @Setter
 @NoArgsConstructor
-@Table(name = "applications", schema = "application")
+
+@Table(name = "applications", schema = "application",
+        uniqueConstraints = {
+        @UniqueConstraint(
+                name = "uk_applications_workspace_applicant",
+                columnNames = {"workspace_id", "applicant_id"}
+        ) }
+)
 public class Application {
 
     @Id
@@ -23,11 +30,13 @@ public class Application {
     @JoinColumn(name = "workspace_id", nullable = false)
     private Workspace workspace;
 
+    @Column(name = "status")
+    private String status;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false)
+    @JoinColumn(name = "applicant_id", nullable = false)
     private User applicant;
 
-    @Lob
     @Column(name = "applicant_cv", nullable = false)
     private byte[] applicantCv;
 
@@ -36,4 +45,8 @@ public class Application {
 
     @Column(name = "updated_at", nullable = false)
     private Timestamp updatedAt;
+
+    @Column(name = "last_applied", nullable = false)
+    private Timestamp lastAppliedAt;
+
 }

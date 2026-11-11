@@ -11,6 +11,7 @@ import com.codecrew.app.dto.workspace.response.WorkspaceResponse;
 import com.codecrew.app.dto.workspace.response.WorkspaceSummaryResponse;
 import com.codecrew.app.entity.RemovalRequestStatus;
 import com.codecrew.app.entity.User;
+import com.codecrew.app.entity.Workspace;
 import com.codecrew.app.entity.WorkspaceRole;
 import com.codecrew.app.entity.WorkspaceStatus;
 import com.codecrew.app.exception.LeadManagementNotAllowedException;
@@ -31,6 +32,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -199,8 +201,25 @@ class WorkspaceServiceIntegrationTest {
     }
 
     @Test
-    void memberCanRemoveThemselves() {
+    void exploresWorkspacesFilteredByStatus() {
         // Arrange
+        User owner = saveUser("Explore Owner");
+        Workspace active = Workspace.create("Active Workspace", "Active explore test", null, owner);
+        active.setStatus(WorkspaceStatus.ACTIVE);
+        workspaceRepository.save(active);
+        Workspace pending = Workspace.create("Pending Workspace", "Pending explore test", null, owner);
+        workspaceRepository.save(pending);
+
+        // Act
+        List<WorkspaceSummaryResponse> response = workspaceService.explore(WorkspaceStatus.ACTIVE);
+
+        // Assert
+        assertEquals(1, response.size());
+        assertEquals(active.getId(), response.getFirst().id());
+    }
+
+    @Test
+    void memberCanRemoveThemselves() {        // Arrange
         User lead = saveUser("Ada Lovelace");
         User member = saveUser("Alan Turing");
         WorkspaceResponse workspace = workspaceService.create(

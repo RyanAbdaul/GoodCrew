@@ -1,0 +1,1 @@
+ALTER TABLE application.applications ADD COLUMN last_applied TIMESTAMP DEFAULT now();

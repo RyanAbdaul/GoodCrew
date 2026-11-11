@@ -1,0 +1,1 @@
+ALTER TABLE application.applications ADD COLUMN status VARCHAR(40) ;
