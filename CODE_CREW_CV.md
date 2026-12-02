@@ -1,8 +1,8 @@
-# Code Crew — Project Overview & CV Highlights
+# GoodCrew — Project Overview & CV Highlights
 
 > **Real Projects. Real Teams. Build Your Future.**
 
-Code Crew is a full-stack collaboration platform for computer-science students who want to gain practical experience by building projects in small teams. Students can create or join project workspaces, take on technical roles, communicate through persistent real-time chat, manage crew membership, and track their progress through data-derived gamification.
+GoodCrew is a full-stack collaboration platform for computer-science students who want to gain practical experience by building projects in small teams. Students can create or join project workspaces, take on technical roles, communicate through persistent real-time chat, manage crew membership, and track their progress through data-derived gamification.
 
 The project is more than a CRUD application: its strongest engineering work is in **secure authentication, real-time collaboration, transactional team governance, database integrity, automated integration testing, and a disciplined frontend architecture**.
 
@@ -98,7 +98,7 @@ In backend terminology, a user-facing **Project** is a **Workspace**, and a **Te
 
 ## Copy-ready CV project entry
 
-### Code Crew — Full-Stack Student Collaboration Platform
+### GoodCrew — Full-Stack Student Collaboration Platform
 
 **Technologies:** React, TypeScript, Spring Boot, Java, PostgreSQL, Redis, Flyway, STOMP/SockJS, TanStack Query, Docker, JUnit, Testcontainers, Vitest
 
@@ -113,7 +113,7 @@ Built a full-stack platform where computer-science students form five-person pro
 
 ### Compact CV version
 
-**Code Crew — React, TypeScript, Spring Boot, PostgreSQL, Redis**  
+**GoodCrew — React, TypeScript, Spring Boot, PostgreSQL, Redis**
 Full-stack student collaboration platform with secure workspace management, real-time chat, and data-driven progress tracking.
 
 - Built secured STOMP/SockJS chat with membership authorization, persistent history, transactional after-commit broadcasts, reconnection, and synchronized client caches.
@@ -140,20 +140,19 @@ Full-stack student collaboration platform with secure workspace management, real
 6. **How is correctness verified?**  
    Unit tests isolate business rules, while Testcontainers and random-port STOMP tests exercise real persistence, Redis behavior, authentication, authorization, and message delivery.
 
-## Future direction — planned, not implemented
+## Application workflow and future direction
 
-### Explicit v1.1 roadmap: workspace applicants
+### Workspace applicants — applicant flow implemented
 
-The backend roadmap defines a future application workflow in which:
+The application workflow now supports:
 
-- A non-member applies to a workspace by uploading a PDF/CV.
-- Each user can have only one application per workspace.
-- Team Leads can list applications and accept or reject them.
-- Acceptance transactionally rechecks crew capacity, adds the member with a selected role, and updates the application status.
-- Only the applicant and workspace Team Leads can download the application.
-- S3-compatible object storage is the recommended option; local filesystem storage is the simpler development alternative. The final storage decision remains open.
+- Applying to a workspace by uploading a CV as multipart form data.
+- Listing the current user's applications and their statuses.
+- Replacing the submitted CV and withdrawing an application.
 
-This is a documented plan only. The applicant entity, migration, endpoints, file storage, and frontend application flow have not been implemented.
+The applicant-facing frontend currently accepts a workspace ID while discovery integration awaits
+its API contract. Team Lead acceptance/rejection, applicant name enrichment, and CV download are
+still not part of the supplied endpoint contract and are not presented as completed features.
 
 ### Broader design vision
 
@@ -163,7 +162,7 @@ These are **design ideas or known gaps**, not completed features or a committed 
 
 ## Current technical boundaries
 
-- Workspace discovery and user search are not implemented; members are currently added by UUID.
+- Workspace discovery is not yet wired into the applicant frontend, and user search is not implemented; members can still be added by UUID.
 - Gamification is calculated on the client. Achievement-seen state and daily check-in streaks are browser-local rather than synchronized across devices.
 - The current in-memory STOMP broker does not relay messages across multiple backend instances.
 - The SockJS handshake is open by default, but STOMP connection authentication and workspace subscription authorization remain enforced.

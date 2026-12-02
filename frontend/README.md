@@ -1,6 +1,6 @@
-# Code Crew — Frontend
+# GoodCrew — Frontend
 
-React + TypeScript frontend for Code Crew, where student developers form small crews and
+React + TypeScript frontend for GoodCrew, where student developers form small crews and
 ship real projects. The app is backed entirely by the Spring Boot API in `../backend`.
 
 ## Stack
@@ -60,6 +60,7 @@ frontend origin through `APP_CORS_ALLOWED_ORIGINS`.
 - Projects list with status filters and pagination
 - Project detail with overview, live crew chat, team management, ownership transfer,
   removal approvals, settings, and guarded deletion
+- Workspace applications with multipart CV upload, status tracking, CV replacement, and withdrawal
 - Profile with member ID sharing, achievements, and local preferences
 - Responsive app shell: sidebar → drawer → bottom navigation
 - Command palette (`⌘K` / `Ctrl+K`)
@@ -70,7 +71,8 @@ frontend origin through `APP_CORS_ALLOWED_ORIGINS`.
 All calls go through `src/api/client.ts`, which handles bearer tokens, single-flight
 refresh on 401, and the backend `ApiError` shape. Types mirror the backend DTOs in
 `src/api/types.ts`. Chat history and moderation use the same client; live messages use
-STOMP over SockJS and update the TanStack Query cache in place.
+STOMP over SockJS and update the TanStack Query cache in place. Application CVs use
+`multipart/form-data`; the client leaves the browser-generated multipart boundary intact.
 
 Read `../AGENTS.md` for the full API contract, business rules, design tokens, motion
 language, testing requirements, and known backend gaps.

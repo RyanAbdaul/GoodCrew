@@ -4,7 +4,7 @@ Read this file before starting any task in this repository.
 
 ## Project
 
-Code Crew is a platform where computer-science students form small crews, work on real
+GoodCrew is a platform where computer-science students form small crews, work on real
 projects, and track their progress.
 
 - **Frontend:** React 19, Vite 8, TypeScript (strict), Tailwind CSS v4, Motion.
@@ -110,6 +110,7 @@ Rules:
 |---|---|---|
 | POST | `/workspaces` | authenticated |
 | GET | `/workspaces?status=&page=&size=` | authenticated, own workspaces only |
+| GET | `/workspaces/explore?status=` | authenticated, discover workspaces regardless of membership |
 | GET | `/workspaces/{id}` | member |
 | PATCH | `/workspaces/{id}` | Team Lead |
 | DELETE | `/workspaces/{id}` | Team Lead |
@@ -119,6 +120,25 @@ Rules:
 | POST | `/workspaces/{id}/members` | Team Lead |
 | PATCH | `/workspaces/{id}/members/{userId}` | Team Lead |
 | DELETE | `/workspaces/{id}/members/{userId}` | Team Lead, or self |
+
+### Applications
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/applications?status=` | authenticated, current user's applications |
+| GET | `/applications/workspaces/{workspaceId}?status=` | authenticated |
+| POST | `/applications/workspaces/{workspaceId}` | authenticated |
+| PATCH | `/applications` | authenticated |
+| DELETE | `/applications/{applicationId}` | authenticated |
+
+- Application lists are plain arrays, not `PageResponse`. `ApplicationResponse.status` is a string;
+  do not invent a client-only status enum.
+- Apply sends `multipart/form-data` with only `cv` and returns `201` with no body.
+- Replacing a CV sends `applicationId` and `cv` as multipart fields to `PATCH /applications` and
+  returns `204`. Withdrawal returns `204`.
+- The applicant UI accepts PDF/DOC/DOCX files up to 5 MB, following the design reference. The
+  backend remains authoritative and its validation errors must be surfaced.
+- `ApplicationResponse` contains IDs, status, and timestamps, but no workspace title or CV URL.
 
 ### Removal requests
 
@@ -152,6 +172,69 @@ Rules:
   production URL with `VITE_CHAT_URL`; it defaults to `/chat`.
 - The chat tab is client-side only while it is open. History and mutations stay on
   TanStack Query; STOMP events update that cache. Do not create a second source of truth.
+
+### Crew AI
+
+| Method | Path | Access |
+|---|---|---|
+| POST | `/ai/chat` | authenticated |
+
+- Request body: `{ "workspaceId": "<workspaceId>", "conversationId": "<workspaceId>", "userPrompt": "..." }`.
+  `workspaceId` authorizes the caller and selects the linked repository. The first thread uses
+  the workspace id, so each project starts with its own conversation.
+- There is no backend clear-memory endpoint. **Start new chat** clears the visible transcript
+  and rotates the conversation id to `"<workspaceId>:<uuid>"`; the next prompt starts a fresh
+  backend memory window while the old one is simply left unused.
+- The response is **plain text**, not JSON. Use `apiTextRequest` from `api/client.ts`;
+  `apiRequest` would try to parse the reply and fail.
+- Beta scope: no history, rename, delete, streaming, or file-context endpoints. The backend
+  keeps a short in-memory message window per conversation; the visible transcript is stored
+  per user and workspace in `sessionStorage` so switching project tabs keeps the thread.
+- The Crew AI side panel opens from the project header — it is **not** a project tab. It is
+  lazy-loaded on first open, stays mounted while the project page is open, and is available
+  from every tab. The header's expand icon opens the full-page chat at
+  `/app/projects/:workspaceId/ai`; the full page can return to the side panel with
+  `/app/projects/:workspaceId?ai=1`.
+- Panel and full page share `useCrewAiConversation` and the same session-scoped transcript /
+  conversation id. The full page is a route chunk and uses a centered conversation column with
+  a project rail; do not duplicate the send/reset logic.
+- The header's **Start new chat** icon clears the transcript and rotates the conversation id.
+  It is the only reset control; do not add a confirmation dialog.
+- The panel is resizable: drag the left edge, use the keyboard arrows on the resize handle,
+  or use the header toggle. Width is clamped to 360–748px (70% wider than the 440px default)
+  and persisted in `codecrew.prefs` through `stores/prefs.ts`.
+- The Models and Reasoning controls are **demo-only**. They change labels locally and are
+  never sent to `/ai/chat`; the custom model form (API key, base URL, model/deployment id,
+  organization id, API version) does not contact a provider or store credentials. Selected
+  model/reasoning metadata is persisted in `codecrew.prefs` so the panel and full page agree.
+- The delayed hover hint is intentionally scoped to the project-header Crew AI button only.
+  Do not add it to other controls.
+
+### Workspace repository
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/workspaces/{id}/repository` | member |
+| PUT | `/workspaces/{id}/repository` | Team Lead |
+| DELETE | `/workspaces/{id}/repository` | Team Lead |
+| GET | `/workspaces/{id}/repository/tree?path=` | member |
+| GET | `/workspaces/{id}/repository/file?path=` | member |
+| GET | `/workspaces/{id}/repository/ai-context` | member |
+| PUT | `/workspaces/{id}/repository/ai-context` | Team Lead |
+
+- One public GitHub repository per workspace. `GET` returns `204` when nothing is linked.
+- `PUT` body is `{ "url": "https://github.com/owner/name" }`. Re-linking clears the pinned
+  AI files. `DELETE` clears the link and the pins.
+- `tree` returns direct children of `path` (`""` = root): directories first, then files.
+- `file` returns one text file (max 200 KB). Binary files are `415`, oversized files `413`.
+- `ai-context` body is `{ "paths": [...] }`, max 20 files. Paths must exist in the tree.
+- Only public repositories are supported for now. Private repositories are rejected with a
+  `403`; the optional server-side `GITHUB_TOKEN` only raises the rate limit.
+- GitHub failures surface as `429` (rate limit), `502` (unreachable), or `404` (missing).
+  Crew AI degrades gracefully: a GitHub failure means the prompt is sent without repo context.
+- Repository state is TanStack Query state (`api/queries/repositories.ts`). The Repository tab
+  is the only editor; the Overview card is read-only.
+- Backend design, caching, and AI context budgeting: `backend/docs/repository.md`.
 
 ### Payload conventions
 
@@ -329,8 +412,19 @@ Do not invent endpoints or fake data to hide these:
 
 - No user search — members are added by UUID. Profile shows the member ID with copy.
 - No profile editing — name/email/roles are read-only from `/auth/me`.
-- No workspace discovery — `GET /workspaces` returns only workspaces you belong to.
-- No OAuth providers other than GitHub, no notifications, files, meetings, or AI endpoints.
+- Workspace discovery is available through `GET /workspaces/explore` but is not wired into
+  the frontend. The Applications page accepts a workspace ID; `GET /workspaces` still returns
+  only workspaces you belong to.
+- No candidate acceptance/rejection or CV-download endpoints are in the supplied application
+  contract. Do not fake those actions.
+- No OAuth providers other than GitHub, no notifications, shared workspace files, or meetings.
+- Crew AI is a beta text assistant. It has no history endpoint, clear-memory endpoint,
+  streaming, citations, or real model routing. The model/reasoning pickers are demo UI only,
+  and the custom model form does not connect to a provider or persist credentials. The
+  transcript is client-side and the backend only remembers a short in-memory window per
+  workspace; do not fake persistence or tool use. Repository context is limited to the linked
+  public GitHub repository (README, file tree, pinned files) — there is no code search,
+  private repository access, or write-back.
 - Chat has no unread counts, read receipts, typing indicators, reactions, attachments,
   search, or cross-workspace inbox. Do not fake those in the UI.
 - Gamification is client-derived and does not sync across devices.

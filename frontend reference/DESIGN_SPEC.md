@@ -1,4 +1,4 @@
-# Code Crew — UI/UX Design Spec (Frontend Agent Reference)
+# GoodCrew — UI/UX Design Spec (Frontend Agent Reference)
 
 Platform for CS students to find/join real project teams. Core surfaces: project discovery, applications, team workspace (chat, files, meetings), AI assistant, profile.
 Stack context: React frontend, Spring Boot backend (example data uses Java/Spring Boot/React/PostgreSQL).
@@ -7,10 +7,10 @@ Stack context: React frontend, Spring Boot backend (example data uses Java/Sprin
 
 ## 1. Brand
 
-- **Name:** Code Crew
+- **Name:** GoodCrew
 - **Tagline:** Real Projects. Real Teams.
-- **Logo:** 3 people standing side by side (purple; tall hexagonal center figure, two shorter side figures, round heads). Files: `logo-icon.svg` (mark only), `logo-full.svg` (mark + "CODE CREW" + tagline).
-  - Navbar/sidebar/auth: mark + "Code Crew" text (semi-bold, dark navy) inline, ~24–28px mark.
+- **Logo:** 3 people standing side by side (purple; tall hexagonal center figure, two shorter side figures, round heads). Files: `logo-icon.svg` (mark only), `logo-full.svg` (mark + "GOODCREW" + tagline).
+  - Navbar/sidebar/auth: mark + "GoodCrew" text (semi-bold, dark navy) inline, ~24–28px mark.
   - Favicon / mobile: mark only.
 - **Tone:** friendly, youthful, professional. Light UI, purple-led, lots of whitespace, soft shadows.
 
@@ -83,7 +83,7 @@ Hero headline accent line ("Build Your Future.") uses `--primary`; other headlin
 
 ### 4.2 Sign Up / Log In (`/auth`)
 - Split layout: left white form (~50%), right `--primary-softer` panel with isometric dashboard/laptop illustration.
-- **Left:** logo; H "Welcome to Code Crew"; sub "Join a community of students and work on real projects with real teams."
+- **Left:** logo; H "Welcome to GoodCrew"; sub "Join a community of students and work on real projects with real teams."
   - Buttons (outlined, full-width, brand icon): `Continue with Google`, `Continue with GitHub`
   - Divider "or"
   - Fields: Email address (placeholder `you@example.com`), Password (show/hide eye icon)
