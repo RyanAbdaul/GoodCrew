@@ -4,6 +4,11 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
 import { Logo } from '@/components/ui/Logo'
 import { getErrorMessage } from '@/lib/errors'
+import {
+  genericOAuthErrorMessage,
+  missingOAuthCodeMessage,
+  oauthErrorMessage,
+} from '@/lib/oauthErrors'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 
 export default function AuthCallbackPage() {
@@ -16,8 +21,8 @@ export default function AuthCallbackPage() {
     code
       ? null
       : params.get('error')
-        ? 'GitHub sign-in was cancelled or failed.'
-        : 'The sign-in code is missing.',
+        ? (oauthErrorMessage(params.get('error')) ?? genericOAuthErrorMessage)
+        : missingOAuthCodeMessage,
   )
   const started = useRef(false)
 

@@ -3,12 +3,15 @@ import {
   CalendarClock,
   CalendarDays,
   Crown,
+  ExternalLink,
+  GitBranch,
   ShieldCheck,
   UserRound,
   Users,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { WorkspaceResponse } from '@/api/types'
+import { useRepository } from '@/api/queries/repositories'
 import { Avatar, AvatarStack } from '@/components/ui/Avatar'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { ProgressRing } from '@/components/ui/ProgressRing'
@@ -22,15 +25,18 @@ export function OverviewTab({
   workspace,
   currentUserId,
   onOpenTeam,
+  onOpenRepository,
 }: {
   workspace: WorkspaceResponse
   currentUserId: string
   onOpenTeam: () => void
+  onOpenRepository: () => void
 }) {
   const owner = workspace.members.find((member) => member.userId === workspace.ownerId)
   const you = workspace.members.find((member) => member.userId === currentUserId)
   const readiness = workspaceReadiness(workspace.status, workspace.members.length)
   const due = dueSummary(workspace.dueDate)
+  const repository = useRepository(workspace.id)
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -89,7 +95,7 @@ export function OverviewTab({
         <Card>
           <CardHeader
             title="How this crew works"
-            description="Rules enforced by the Code Crew API."
+            description="Rules enforced by the GoodCrew API."
           />
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             <Rule
@@ -157,6 +163,55 @@ export function OverviewTab({
               {formatDate(workspace.createdAt)}
             </DetailRow>
           </dl>
+        </Card>
+
+        <Card>
+          <CardHeader
+            title="Repository"
+            description={
+              repository.data
+                ? 'Linked to this project.'
+                : 'Connect a repo so Crew AI can read the code.'
+            }
+            action={
+              <button
+                type="button"
+                onClick={onOpenRepository}
+                className="text-[12px] font-bold text-primary transition hover:text-primary-hover"
+              >
+                {repository.data ? 'Manage' : 'Connect'}
+              </button>
+            }
+          />
+
+          {repository.isLoading && <div className="mt-4 h-10 rounded-lg bg-surface-muted" />}
+
+          {repository.data && (
+            <div className="mt-4">
+              <p className="flex min-w-0 items-center gap-1.5 text-[12.5px] font-bold text-ink">
+                <GitBranch className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                <span className="truncate">{repository.data.fullName}</span>
+              </p>
+              <p className="mt-0.5 text-[10.5px] text-muted">
+                Default branch {repository.data.defaultBranch}
+              </p>
+              <a
+                href={repository.data.htmlUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2 inline-flex items-center gap-1 text-[11.5px] font-bold text-primary transition hover:text-primary-hover"
+              >
+                Open on GitHub
+                <ExternalLink className="size-3" aria-hidden="true" />
+              </a>
+            </div>
+          )}
+
+          {!repository.isLoading && !repository.data && !repository.isError && (
+            <p className="mt-3 text-[11.5px] leading-relaxed text-muted">
+              No repository linked yet. A team lead can connect a public GitHub repository.
+            </p>
+          )}
         </Card>
 
         {owner && (

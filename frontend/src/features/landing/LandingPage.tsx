@@ -49,7 +49,7 @@ function LandingNav({ authenticated }: { authenticated: boolean }) {
   return (
     <header className="cc-glass sticky top-0 z-40 border-b border-line/70">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <Link to="/" aria-label="Code Crew home">
+        <Link to="/" aria-label="GoodCrew home">
           <Logo size={26} />
         </Link>
 
@@ -371,7 +371,7 @@ function FeatureStrip() {
       <Reveal>
         <div className="max-w-2xl">
           <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">
-            Why Code Crew
+            Why GoodCrew
           </p>
           <h2 className="mt-2 text-[clamp(1.65rem,3vw,2.1rem)] font-extrabold tracking-[-0.03em] text-ink">
             Built like a real studio, sized for students.
@@ -532,7 +532,7 @@ function Footer() {
         </div>
       </div>
       <p className="pb-6 text-center text-[11px] text-faint">
-        © {CURRENT_YEAR} Code Crew. Built by students, for students.
+        © {CURRENT_YEAR} GoodCrew. Built by students, for students.
       </p>
     </footer>
   )

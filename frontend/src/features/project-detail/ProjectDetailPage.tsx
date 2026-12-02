@@ -8,12 +8,15 @@ import {
   Users,
   MoreHorizontal,
   FolderKanban,
+  GitBranch,
+  Sparkles,
 } from 'lucide-react'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useWorkspace } from '@/api/queries/workspaces'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { DelayedHint } from '@/components/ui/DelayedHint'
 import { ErrorState } from '@/components/ui/ErrorState'
 import {
   Menu,
@@ -31,23 +34,58 @@ import { dueSummary, formatDate, formatRelative } from '@/lib/dates'
 import { initials } from '@/lib/format'
 import { cn } from '@/lib/cn'
 import { OverviewTab } from './OverviewTab'
+import { RepositoryTab } from './RepositoryTab'
 import { TeamTab } from './TeamTab'
 import { SettingsTab } from './SettingsTab'
 
 const ChatTab = lazy(() => import('./chat/ChatTab'))
+const CrewAiPanel = lazy(() => import('./ai/CrewAiPanel'))
 
 const tabItems: TabItem[] = [
   { id: 'overview', label: 'Overview', icon: Info },
+  { id: 'repository', label: 'Repository', icon: GitBranch },
   { id: 'chat', label: 'Chat', icon: MessageSquare },
   { id: 'team', label: 'Team', icon: Users },
   { id: 'settings', label: 'Settings', icon: Settings2 },
 ]
+
+const chatPanelFallback = (
+  <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <Skeleton className="h-[min(72dvh,680px)] min-h-[460px] rounded-card" />
+    <div className="space-y-4">
+      <Skeleton className="h-64 rounded-card" />
+      <Skeleton className="h-48 rounded-card" />
+    </div>
+  </div>
+)
+
+const crewAiPanelFallback = (
+  <div aria-hidden="true">
+    <div className="fixed inset-0 z-50 bg-ink/35" />
+    <div className="fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-line bg-surface shadow-pop sm:max-w-[440px]">
+      <div className="border-b border-line px-4 py-4">
+        <Skeleton className="h-6 w-32" />
+        <Skeleton className="mt-2 h-3 w-48" />
+      </div>
+      <div className="flex-1 space-y-3 px-4 py-5">
+        <Skeleton className="h-16 w-4/5 rounded-2xl" />
+        <Skeleton className="ml-auto h-12 w-3/5 rounded-2xl" />
+      </div>
+      <div className="border-t border-line p-3">
+        <Skeleton className="h-11 rounded-xl" />
+      </div>
+    </div>
+  </div>
+)
 
 export default function ProjectDetailPage() {
   const { workspaceId } = useParams<{ workspaceId: string }>()
   const { user } = useAuth()
   const [params, setParams] = useSearchParams()
   const copy = useCopy()
+  const aiRequested = params.get('ai') === '1'
+  const [aiOpen, setAiOpen] = useState(aiRequested)
+  const [aiReady, setAiReady] = useState(aiRequested)
 
   const query = useWorkspace(workspaceId)
   const workspace = query.data
@@ -62,6 +100,27 @@ export default function ProjectDetailPage() {
     if (next === 'overview') updated.delete('tab')
     else updated.set('tab', next)
     setParams(updated, { replace: true })
+  }
+
+  const openCrewAi = () => {
+    setAiReady(true)
+    setAiOpen(true)
+
+    if (params.get('ai') !== '1') {
+      const updated = new URLSearchParams(params)
+      updated.set('ai', '1')
+      setParams(updated, { replace: true })
+    }
+  }
+
+  const setAiPanelOpen = (next: boolean) => {
+    setAiOpen(next)
+
+    if (!next && params.get('ai') === '1') {
+      const updated = new URLSearchParams(params)
+      updated.delete('ai')
+      setParams(updated, { replace: true })
+    }
   }
 
   if (query.isLoading) {
@@ -153,6 +212,19 @@ export default function ProjectDetailPage() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          <DelayedHint label="Ask Crew AI about this project. Each project keeps its own conversation.">
+            <Button
+              variant="soft"
+              size="sm"
+              onClick={openCrewAi}
+              aria-haspopup="dialog"
+              aria-expanded={aiOpen}
+            >
+              <Sparkles className="size-4" aria-hidden="true" />
+              Crew AI
+            </Button>
+          </DelayedHint>
+
           <Button variant="secondary" size="sm" onClick={() => setTab('team')}>
             <Users className="size-4" aria-hidden="true" />
             {isLead ? 'Manage team' : 'View team'}
@@ -207,20 +279,14 @@ export default function ProjectDetailPage() {
             workspace={workspace}
             currentUserId={user?.id ?? ''}
             onOpenTeam={() => setTab('team')}
+            onOpenRepository={() => setTab('repository')}
           />
         )}
+        {tab === 'repository' && (
+          <RepositoryTab workspaceId={workspace.id} isLead={isLead} />
+        )}
         {tab === 'chat' && (
-          <Suspense
-            fallback={
-              <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-                <Skeleton className="h-[min(72dvh,680px)] min-h-[460px] rounded-card" />
-                <div className="space-y-4">
-                  <Skeleton className="h-64 rounded-card" />
-                  <Skeleton className="h-48 rounded-card" />
-                </div>
-              </div>
-            }
-          >
+          <Suspense fallback={chatPanelFallback}>
             <ChatTab
               key={workspace.id}
               workspace={workspace}
@@ -247,6 +313,19 @@ export default function ProjectDetailPage() {
           />
         )}
       </div>
+
+      {aiReady && (
+        <Suspense fallback={crewAiPanelFallback}>
+          <CrewAiPanel
+            key={workspace.id}
+            open={aiOpen}
+            onOpenChange={setAiPanelOpen}
+            workspace={workspace}
+            currentUserId={user?.id ?? ''}
+            currentUserName={user?.name ?? 'You'}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }

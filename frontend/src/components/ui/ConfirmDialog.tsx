@@ -50,7 +50,7 @@ export function ConfirmDialog({
       <div className="flex items-start gap-3 rounded-xl bg-danger-soft/60 p-3.5 text-danger">
         <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
         <p className="text-[12.5px] leading-relaxed">
-          This action is sent to the Code Crew API immediately. The team keeps the final say through
+          This action is sent to the GoodCrew API immediately. The team keeps the final say through
           the backend's rules.
         </p>
       </div>

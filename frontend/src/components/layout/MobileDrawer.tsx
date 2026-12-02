@@ -16,7 +16,7 @@ export function MobileDrawer({
         <DialogPrimitive.Content className="cc-drawer fixed inset-y-0 left-0 z-50 w-[86%] max-w-[300px] border-r border-line bg-surface shadow-pop outline-none lg:hidden">
           <DialogPrimitive.Title className="sr-only">Navigation</DialogPrimitive.Title>
           <DialogPrimitive.Description className="sr-only">
-            Move between your dashboard, projects, and profile.
+            Move between your dashboard, explorer, projects, applications, and profile.
           </DialogPrimitive.Description>
           <DialogPrimitive.Close
             className="absolute right-3 top-4 z-10 flex size-8 items-center justify-center rounded-lg text-muted transition hover:bg-primary-softer hover:text-ink"

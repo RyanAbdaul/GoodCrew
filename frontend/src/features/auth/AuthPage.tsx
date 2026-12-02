@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/Input'
 import { Logo } from '@/components/ui/Logo'
 import { ProgressRing } from '@/components/ui/ProgressRing'
 import { getErrorMessage, getFieldErrors } from '@/lib/errors'
+import { genericOAuthErrorMessage, oauthErrorMessage } from '@/lib/oauthErrors'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 import { cn } from '@/lib/cn'
 
@@ -77,7 +78,7 @@ export default function AuthPage() {
     <div className="grid min-h-dvh bg-canvas lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
       <div className="flex min-h-dvh flex-col px-5 py-6 sm:px-8 lg:px-12">
         <div className="flex items-center justify-between">
-          <Link to="/" aria-label="Code Crew home" className="inline-flex">
+          <Link to="/" aria-label="GoodCrew home" className="inline-flex">
             <Logo size={27} />
           </Link>
           <Link to="/" className="inline-flex">
@@ -95,7 +96,7 @@ export default function AuthPage() {
               {mode === 'login' ? 'Welcome back' : 'Join the crew'}
             </div>
             <h1 className="mt-3 text-[clamp(1.6rem,3vw,1.95rem)] font-extrabold tracking-[-0.03em] text-ink">
-              {mode === 'login' ? 'Sign in to Code Crew' : 'Create your account'}
+              {mode === 'login' ? 'Sign in to GoodCrew' : 'Create your account'}
             </h1>
             <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
               {mode === 'login'
@@ -113,7 +114,7 @@ export default function AuthPage() {
           <p className="mt-6 text-center text-[12px] text-muted">
             {mode === 'login' ? (
               <>
-                New to Code Crew?{' '}
+                New to GoodCrew?{' '}
                 <button
                   type="button"
                   onClick={() => changeMode('register')}
@@ -314,7 +315,7 @@ function LoginForm() {
     >
       {serverError && <ErrorBanner message={serverError} />}
       {oauthError && !serverError && (
-        <ErrorBanner message="GitHub sign-in did not complete. Try again or use your password." />
+        <ErrorBanner message={oauthErrorMessage(oauthError) ?? genericOAuthErrorMessage} />
       )}
 
       <Field label="Email address" htmlFor="email" error={errors.email?.message} required>
@@ -485,7 +486,7 @@ function AuthVisual() {
       <div className="relative flex h-full flex-col justify-center px-12 xl:px-20">
         <div className="max-w-md">
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
-            Code Crew
+            GoodCrew
           </p>
           <h2 className="mt-3 text-[clamp(1.9rem,3.2vw,2.6rem)] font-extrabold leading-[1.08] tracking-[-0.035em] text-ink">
             Your skills.

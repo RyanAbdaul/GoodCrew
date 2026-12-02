@@ -2,6 +2,7 @@ import { apiRequest, buildQuery } from '../client'
 import type {
   AddMemberInput,
   CreateWorkspaceInput,
+  ExploreWorkspacesParams,
   ListWorkspacesParams,
   PageResponse,
   TransferOwnershipInput,
@@ -19,6 +20,17 @@ export const workspacesApi = {
         status: params.status,
         page: params.page ?? 0,
         size: params.size ?? 20,
+      })}`,
+      { signal },
+    )
+  },
+
+  explore(params: ExploreWorkspacesParams = {}, signal?: AbortSignal) {
+    return apiRequest<PageResponse<WorkspaceSummaryResponse>>(
+      `/workspaces/explore${buildQuery({
+        status: params.status,
+        page: params.page ?? 0,
+        size: params.size ?? 9,
       })}`,
       { signal },
     )

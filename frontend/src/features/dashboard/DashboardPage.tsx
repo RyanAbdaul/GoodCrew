@@ -367,7 +367,7 @@ function QuestCard({ progress }: { progress: ReturnType<typeof useCrewProgress>[
 
       <div className="mt-4 flex items-center gap-2 rounded-lg bg-warning-soft px-3 py-2 text-[11px] font-bold text-warning">
         <Flame className="size-3.5 shrink-0" aria-hidden="true" />
-        {progress.streak} day streak. Open Code Crew tomorrow to keep it.
+        {progress.streak} day streak. Open GoodCrew tomorrow to keep it.
       </div>
     </Card>
   )

@@ -38,7 +38,7 @@ export function Topbar({
           <MenuIcon className="size-5" aria-hidden="true" />
         </button>
 
-        <Link to="/app/dashboard" className="lg:hidden" aria-label="Code Crew dashboard">
+        <Link to="/app/dashboard" className="lg:hidden" aria-label="GoodCrew dashboard">
           <Logo size={22} compact />
         </Link>
 

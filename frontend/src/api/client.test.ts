@@ -1,11 +1,20 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, configureSessionHandlers, ensureRefreshed, parseApiError } from './client'
+import {
+  ApiError,
+  apiBlobRequest,
+  apiRequest,
+  apiTextRequest,
+  configureSessionHandlers,
+  ensureRefreshed,
+  parseApiError,
+} from './client'
 import { tokenStore } from '@/auth/tokenStore'
 
 afterEach(() => {
   configureSessionHandlers({ refresh: null, onExpired: null })
   tokenStore.clear()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('parseApiError', () => {
@@ -37,6 +46,65 @@ describe('parseApiError', () => {
 
     expect(error.status).toBe(409)
     expect(error.message).toBe('That action conflicts with the current state.')
+  })
+})
+
+describe('apiRequest', () => {
+  it('sends FormData unchanged and lets the browser set the multipart boundary', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const body = new FormData()
+    body.append('cv', new File(['cv'], 'cv.pdf', { type: 'application/pdf' }))
+
+    await apiRequest<void>('/applications/workspaces/workspace-1', { method: 'POST', body })
+
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit
+    expect(init.body).toBe(body)
+    expect(new Headers(init.headers).has('Content-Type')).toBe(false)
+  })
+})
+
+describe('apiBlobRequest', () => {
+  it('returns the binary CV and response metadata without parsing JSON', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(new Blob(['pdf'], { type: 'application/pdf' }), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': 'inline; filename="ada-cv.pdf"',
+        },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await apiBlobRequest('/applications/application-1')
+
+    expect(result.contentType).toBe('application/pdf')
+    expect(result.fileName).toBe('ada-cv.pdf')
+    expect(result.blob.type).toBe('application/pdf')
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit
+    expect(new Headers(init.headers).get('Accept')).toBe('*/*')
+  })
+})
+
+describe('apiTextRequest', () => {
+  it('returns the body as plain text without parsing it as JSON', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response('Here is a plan.', {
+        status: 200,
+        headers: { 'Content-Type': 'text/plain' },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result = await apiTextRequest('/ai/chat', {
+      method: 'POST',
+      body: { conversationId: 'workspace-1', userPrompt: 'Plan the sprint' },
+    })
+
+    expect(result).toBe('Here is a plan.')
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit
+    expect(new Headers(init.headers).get('Accept')).toBe('text/plain')
   })
 })
 

@@ -89,7 +89,7 @@ function statusFallback(status: number): string {
       return 'Too many requests. Take a breath and try again.'
     default:
       return status >= 500
-        ? 'The Code Crew API ran into a problem. Please try again.'
+        ? 'The GoodCrew API ran into a problem. Please try again.'
         : 'Something went wrong.'
   }
 }
@@ -111,12 +111,16 @@ export async function parseApiError(response: Response): Promise<ApiError> {
   )
 }
 
-export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+async function requestResponse(
+  path: string,
+  options: RequestOptions,
+  accept: string,
+): Promise<Response> {
   const { method = 'GET', body, auth = true, signal, retryOnUnauthorized = true } = options
+  const headers = new Headers({ Accept: accept })
+  const isMultipart = body instanceof FormData
 
-  const headers = new Headers({ Accept: 'application/json' })
-
-  if (body !== undefined) {
+  if (body !== undefined && !isMultipart) {
     headers.set('Content-Type', 'application/json')
   }
 
@@ -131,32 +135,75 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     response = await fetch(`${BASE_URL}${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isMultipart ? body : JSON.stringify(body),
       signal,
     })
   } catch (error) {
     if (signal?.aborted) throw error
-    throw new ApiError(0, 'Cannot reach the Code Crew API. Make sure the backend is running.')
+    throw new ApiError(0, 'Cannot reach the GoodCrew API. Make sure the backend is running.')
   }
 
   if (response.status === 401 && auth && retryOnUnauthorized) {
     const restored = await ensureRefreshed()
     if (restored) {
-      return apiRequest<T>(path, { ...options, retryOnUnauthorized: false })
+      return requestResponse(path, { ...options, retryOnUnauthorized: false }, accept)
     }
     throw new ApiError(401, 'Your session has expired. Please sign in again.')
   }
 
-  if (!response.ok) {
-    throw await parseApiError(response)
-  }
+  if (!response.ok) throw await parseApiError(response)
+  return response
+}
 
-  if (response.status === 204) {
-    return undefined as T
-  }
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await requestResponse(path, options, 'application/json')
+
+  if (response.status === 204) return undefined as T
 
   const text = await response.text()
   return (text ? JSON.parse(text) : undefined) as T
+}
+
+/** For endpoints that return plain text (for example, the Crew AI chat). */
+export async function apiTextRequest(path: string, options: RequestOptions = {}): Promise<string> {
+  const response = await requestResponse(path, options, 'text/plain')
+  return response.text()
+}
+
+export interface ApiBlobResponse {
+  blob: Blob
+  contentType: string | null
+  fileName: string | null
+}
+
+function responseFileName(disposition: string | null): string | null {
+  if (!disposition) return null
+
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded)
+    } catch {
+      // Fall through to the regular filename parameter.
+    }
+  }
+
+  const match = /filename="([^"]+)"|filename=([^;]+)/i.exec(disposition)
+  return (match?.[1] ?? match?.[2])?.trim() || null
+}
+
+export async function apiBlobRequest(
+  path: string,
+  options: RequestOptions = {},
+): Promise<ApiBlobResponse> {
+  const response = await requestResponse(path, options, '*/*')
+  const blob = await response.blob()
+
+  return {
+    blob,
+    contentType: response.headers.get('Content-Type') || blob.type || null,
+    fileName: responseFileName(response.headers.get('Content-Disposition')),
+  }
 }
 
 export function buildQuery(params: Record<string, string | number | undefined | null>): string {

@@ -11,13 +11,13 @@ export function BootSplash() {
       <div className="flex flex-col items-center gap-4">
         <img
           src="/brand/logo-icon.svg"
-          alt="Code Crew"
+          alt="GoodCrew"
           width={54}
           height={64}
           className="animate-[cc-float_2.4s_ease-in-out_infinite]"
         />
         <div className="text-center">
-          <p className="text-sm font-semibold text-ink">Code Crew</p>
+          <p className="text-sm font-semibold text-ink">GoodCrew</p>
           <p className="mt-1 text-xs text-muted">Getting your crew ready…</p>
         </div>
       </div>

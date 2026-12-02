@@ -1,5 +1,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import {
+  ClipboardList,
+  Compass,
   CornerDownLeft,
   FolderKanban,
   LayoutDashboard,
@@ -51,12 +53,28 @@ export function CommandPalette({
         run: go('/app/dashboard'),
       },
       {
+        id: 'explore',
+        label: 'Explore workspaces',
+        hint: 'Find an open crew and apply with your CV',
+        icon: Compass,
+        group: 'Navigate',
+        run: go('/app/explore'),
+      },
+      {
         id: 'projects',
         label: 'Projects',
         hint: 'All your crews',
         icon: FolderKanban,
         group: 'Navigate',
         run: go('/app/projects'),
+      },
+      {
+        id: 'applications',
+        label: 'Applications',
+        hint: 'Track applications and manage your CV',
+        icon: ClipboardList,
+        group: 'Navigate',
+        run: go('/app/applications'),
       },
       {
         id: 'new-project',

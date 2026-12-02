@@ -32,7 +32,7 @@ export function Logo({
             inverted ? 'text-white' : 'text-ink',
           )}
         >
-          Code Crew
+          GoodCrew
         </span>
       )}
     </span>

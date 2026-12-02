@@ -1,5 +1,12 @@
 import { motion, useReducedMotion } from 'motion/react'
-import { Flame, FolderKanban, LayoutDashboard, UserRound } from 'lucide-react'
+import {
+  ClipboardList,
+  Compass,
+  Flame,
+  FolderKanban,
+  LayoutDashboard,
+  UserRound,
+} from 'lucide-react'
 import { Link, NavLink } from 'react-router-dom'
 import { Logo } from '@/components/ui/Logo'
 import { ProgressRing, XpBar } from '@/components/ui/ProgressRing'
@@ -8,7 +15,9 @@ import { cn } from '@/lib/cn'
 
 const navItems = [
   { to: '/app/dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/app/explore', label: 'Explore', icon: Compass, end: true },
   { to: '/app/projects', label: 'Projects', icon: FolderKanban, end: false },
+  { to: '/app/applications', label: 'Applications', icon: ClipboardList, end: true },
   { to: '/app/profile', label: 'Profile', icon: UserRound, end: true },
 ]
 
@@ -25,7 +34,7 @@ export function SidebarContent({
         to="/app/dashboard"
         onClick={onNavigate}
         className="rounded-lg px-2 py-1"
-        aria-label="Code Crew dashboard"
+        aria-label="GoodCrew dashboard"
       >
         <Logo size={26} />
       </Link>

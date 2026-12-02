@@ -4,6 +4,7 @@ import { qk } from '../keys'
 import type {
   AddMemberInput,
   CreateWorkspaceInput,
+  ExploreWorkspacesParams,
   ListWorkspacesParams,
   TransferOwnershipInput,
   UpdateMemberRoleInput,
@@ -16,6 +17,15 @@ export function useWorkspaces(params: ListWorkspacesParams = {}) {
     queryFn: ({ signal }) => workspacesApi.list(params, signal),
     placeholderData: keepPreviousData,
     staleTime: 30_000,
+  })
+}
+
+export function useExploreWorkspaces(params: ExploreWorkspacesParams = {}) {
+  return useQuery({
+    queryKey: qk.exploreWorkspaces(params),
+    queryFn: ({ signal }) => workspacesApi.explore(params, signal),
+    placeholderData: keepPreviousData,
+    staleTime: 20_000,
   })
 }
 

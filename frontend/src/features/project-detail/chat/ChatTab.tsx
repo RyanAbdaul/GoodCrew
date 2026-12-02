@@ -64,7 +64,7 @@ export default function ChatTab({
   const errorMessage =
     history.error instanceof Error
       ? history.error.message
-      : 'The Code Crew API could not load this chat.'
+      : 'The GoodCrew API could not load this chat.'
 
   const startEditing = (message: ChatMessageResponse) => {
     setEditingId(message.messageId)

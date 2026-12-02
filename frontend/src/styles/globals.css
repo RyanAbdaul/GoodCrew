@@ -369,3 +369,34 @@
     transform: translateX(-100%);
   }
 }
+
+/* ---------- Side panel ---------- */
+
+.cc-sidepanel[data-state='open'] {
+  animation: cc-sidepanel-in 260ms var(--ease-out-soft);
+}
+.cc-sidepanel[data-state='closed'] {
+  animation: cc-sidepanel-out 180ms ease-in;
+}
+
+@keyframes cc-sidepanel-in {
+  from {
+    opacity: 0.6;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes cc-sidepanel-out {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}

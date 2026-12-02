@@ -1,11 +1,19 @@
-import { FolderKanban, LayoutDashboard, Plus, UserRound, type LucideIcon } from 'lucide-react'
+import {
+  ClipboardList,
+  Compass,
+  FolderKanban,
+  LayoutDashboard,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { cn } from '@/lib/cn'
 
 const items: Array<{ to: string; label: string; icon: LucideIcon; end?: boolean }> = [
   { to: '/app/dashboard', label: 'Home', icon: LayoutDashboard, end: true },
+  { to: '/app/explore', label: 'Explore', icon: Compass, end: true },
   { to: '/app/projects', label: 'Projects', icon: FolderKanban },
-  { to: '/app/projects/new', label: 'New', icon: Plus, end: true },
+  { to: '/app/applications', label: 'Applications', icon: ClipboardList, end: true },
   { to: '/app/profile', label: 'Profile', icon: UserRound, end: true },
 ]
 
@@ -15,7 +23,7 @@ export function MobileNav() {
       aria-label="Mobile navigation"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
     >
-      <div className="mx-auto grid max-w-md grid-cols-4">
+      <div className="mx-auto grid max-w-md grid-cols-5">
         {items.map((item) => {
           const Icon = item.icon
           return (

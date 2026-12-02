@@ -106,6 +106,16 @@ export interface ChatEventResponse {
   message: ChatMessageResponse
 }
 
+export interface ApplicationResponse {
+  id: string
+  workspaceId: string
+  applicantId: string
+  status: string
+  createdAt: string
+  updatedAt: string
+  lastAppliedAt: string
+}
+
 export interface PageResponse<T> {
   content: T[]
   page: number
@@ -172,9 +182,73 @@ export interface ListWorkspacesParams {
   size?: number
 }
 
+export interface ExploreWorkspacesParams {
+  status?: 'PENDING' | 'ACTIVE'
+  page?: number
+  size?: number
+}
+
 export interface ListMessagesParams {
   page?: number
   size?: number
+}
+
+export interface ListApplicationsParams {
+  status?: string
+}
+
+export interface UpdateApplicationInput {
+  applicationId: string
+  cv: File
+}
+
+export interface CrewAiChatInput {
+  workspaceId: string
+  conversationId: string
+  userPrompt: string
+}
+
+export interface RepositoryResponse {
+  workspaceId: string
+  provider: string
+  owner: string
+  name: string
+  fullName: string
+  htmlUrl: string
+  defaultBranch: string
+  privateRepository: boolean
+  lastSyncedAt: string | null
+}
+
+export interface RepositoryTreeEntry {
+  path: string
+  name: string
+  type: 'FILE' | 'DIRECTORY'
+  size: number
+}
+
+export interface RepositoryTreeResponse {
+  path: string
+  entries: RepositoryTreeEntry[]
+  truncated: boolean
+}
+
+export interface RepositoryFileResponse {
+  path: string
+  ref: string
+  sizeBytes: number
+  content: string
+}
+
+export interface AiContextFileResponse {
+  path: string
+  sizeBytes: number
+}
+
+export interface AiContextResponse {
+  files: AiContextFileResponse[]
+  totalBytes: number
+  estimatedTokens: number
 }
 
 export interface SendMessageInput {
