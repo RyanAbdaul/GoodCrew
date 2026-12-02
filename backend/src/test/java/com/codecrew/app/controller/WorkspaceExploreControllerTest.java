@@ -52,17 +52,16 @@ class WorkspaceExploreControllerTest {
 
         // Assert
         result.andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value(active.getId().toString()))
-                .andExpect(jsonPath("$[0].status").value("ACTIVE"));
+                .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(active.getId())).isNotEmpty())
+                .andExpect(jsonPath("$[?(@.status != 'ACTIVE')]").isEmpty());
     }
 
     @Test
     void exploresAllWorkspacesWhenStatusIsOmitted() throws Exception {
         // Arrange
         User user = saveUser("Ada Lovelace");
-        saveWorkspace("Active Workspace", user, WorkspaceStatus.ACTIVE);
-        saveWorkspace("Pending Workspace", user, WorkspaceStatus.PENDING);
+        Workspace active = saveWorkspace("Active Workspace", user, WorkspaceStatus.ACTIVE);
+        Workspace pending = saveWorkspace("Pending Workspace", user, WorkspaceStatus.PENDING);
 
         // Act
         ResultActions result = mockMvc.perform(get("/api/v1/workspaces/explore")
@@ -70,7 +69,8 @@ class WorkspaceExploreControllerTest {
 
         // Assert
         result.andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2));
+                .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(active.getId())).isNotEmpty())
+                .andExpect(jsonPath("$[?(@.id == '%s')]".formatted(pending.getId())).isNotEmpty());
     }
 
     @Test

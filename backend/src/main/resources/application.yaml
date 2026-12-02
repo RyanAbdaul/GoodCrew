@@ -1,4 +1,16 @@
 spring:
+  # Local, git-ignored credentials (GITHUB_CLIENT_SECRET, GITHUB_TOKEN, ...). Optional so CI
+  # and tests keep running without a .env file.
+  config:
+    import: optional:file:.env[.properties]
+  ai:
+    openai:
+      base-url: https://openrouter.ai/api/v1
+      api-key: ${OPENROUTER_API_KEY}
+      chat:
+        completions-path: /chat/completions
+        options:
+          model: openai/gpt-4o-mini
   security:
     oauth2:
       client:
@@ -8,6 +20,9 @@ spring:
             client-id: ${GITHUB_CLIENT_ID:Ov23lidqG4cY4gQ42QuW}
             client-secret: ${GITHUB_CLIENT_SECRET}
             scope: read:user,user:email
+            # Pinned instead of derived from the request: GitHub OAuth Apps allow exactly one
+            # callback URL, and the dev server reaches the backend through the Vite proxy.
+            redirect-uri: ${GITHUB_REDIRECT_URI:http://localhost:8080/login/oauth2/code/github}
   application:
     name: backend
   datasource:
@@ -47,8 +62,8 @@ app:
     enabled: ${APP_DEMO_DATA_ENABLED:false}
   oauth:
     # Where the backend sends the browser after a GitHub login/failure.
-    frontend-success-url: ${APP_OAUTH_SUCCESS_URL:http://localhost:5175/auth/callback}
-    frontend-failure-url: ${APP_OAUTH_FAILURE_URL:http://localhost:5175/auth}
+    frontend-success-url: ${APP_OAUTH_SUCCESS_URL:http://localhost:5173/auth/callback}
+    frontend-failure-url: ${APP_OAUTH_FAILURE_URL:http://localhost:5173/auth}
     # Lifetime of the single-use code that carries the token pair to the SPA.
     code-ttl: ${APP_OAUTH_CODE_TTL:PT1M}
 

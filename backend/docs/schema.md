@@ -8,7 +8,7 @@ Schemas group tables by the aggregate that owns their lifecycle:
 | Schema | Owns | Tables |
 |---|---|---|
 | `identity` | accounts and global roles | `users`, `user_roles` |
-| `workspace` | workspace lifecycle, membership, removals, chat, applicants | `workspaces`, `workspace_members`, `workspace_member_removal_requests`, `workspace_member_removal_approvals`, `chat_messages`, `workspace_applicants` (v1.1) |
+| `workspace` | workspace lifecycle, membership, removals, chat, applicants, repository links | `workspaces`, `workspace_members`, `workspace_member_removal_requests`, `workspace_member_removal_approvals`, `chat_messages`, `workspace_applicants` (v1.1), `workspace_repositories`, `workspace_ai_context_files` |
 
 ## Current model
 
@@ -76,6 +76,28 @@ erDiagram
         timestamptz updated_at
     }
 
+    workspace_repositories {
+        uuid workspace_id PK, FK
+        string provider
+        string owner
+        string name
+        string html_url
+        string default_branch
+        boolean is_private
+        timestamptz last_synced_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    workspace_ai_context_files {
+        uuid workspace_id PK, FK
+        string path PK
+        string sha
+        int size_bytes
+        uuid added_by FK
+        timestamptz added_at
+    }
+
     users ||--o{ user_roles : "has"
     users ||--o{ workspaces : "owns"
     users ||--o{ workspace_members : "joins"
@@ -87,6 +109,9 @@ erDiagram
     users ||--o{ workspace_member_removal_approvals : "votes"
     workspaces ||--o{ chat_messages : "has"
     users ||--o{ chat_messages : "sends"
+    workspaces ||--o| workspace_repositories : "links"
+    workspace_repositories ||--o{ workspace_ai_context_files : "pins"
+    users ||--o{ workspace_ai_context_files : "pins"
 ```
 
 ## Relationship rules
@@ -106,6 +131,12 @@ erDiagram
 - `chat_messages` are owned by a workspace. Deleting the workspace or the sending user
   cascades. `sender_id` references `identity.users`; membership is enforced by the service,
   not by the database.
+- `workspace_repositories` is at most one row per workspace (the workspace id is the primary
+  key). Deleting the workspace cascades. Only public repositories are supported, so
+  `is_private` is stored for display and linking rejects `true`.
+- `workspace_ai_context_files` are owned by the linked repository; deleting the workspace or
+  the repository link cascades. `added_by` references `identity.users`. The service validates
+  every pinned path against the GitHub tree before inserting.
 - All workspace-owned children stay in the `workspace` schema.
 
 ## Planned for v1.1

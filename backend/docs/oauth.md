@@ -32,16 +32,34 @@ Errors (denied consent, no verified email, account conflict) redirect to
 
 | Field | Value |
 |---|---|
-| Homepage URL | `http://localhost:5175` (dev) |
-| Authorization callback URL | `http://localhost:8081/login/oauth2/code/github` (dev) |
+| Homepage URL | `http://localhost:5173` (dev) |
+| Authorization callback URL | `http://localhost:8080/login/oauth2/code/github` (dev) |
 
 `redirect_uri_mismatch` means the callback URL does not match the backend port the browser
 actually reaches. A classic OAuth App supports a single callback URL.
+
+## Local credentials
+
+```bash
+cp backend/.env.example backend/.env   # then fill in GITHUB_CLIENT_SECRET
+```
+
+`backend/.env` is git-ignored and imported by `application.yaml` through
+`spring.config.import: optional:file:.env[.properties]`, so `./mvnw spring-boot:run` picks it up
+with no shell exports. If the secret is missing the app still boots, but logs
+
+```
+GitHub sign-in is NOT configured: set GITHUB_CLIENT_SECRET in backend/.env
+```
+
+and every attempt ends on `/auth?error=invalid_client`.
 
 ## Configuration
 
 ```yaml
 spring:
+  config:
+    import: optional:file:.env[.properties]
   security:
     oauth2:
       client:
@@ -50,18 +68,32 @@ spring:
             client-id: ${GITHUB_CLIENT_ID:Ov23lidqG4cY4gQ42QuW}
             client-secret: ${GITHUB_CLIENT_SECRET}
             scope: read:user,user:email
+            redirect-uri: ${GITHUB_REDIRECT_URI:http://localhost:8080/login/oauth2/code/github}
 
 app:
   oauth:
-    frontend-success-url: ${APP_OAUTH_SUCCESS_URL:http://localhost:5175/auth/callback}
-    frontend-failure-url: ${APP_OAUTH_FAILURE_URL:http://localhost:5175/auth}
+    frontend-success-url: ${APP_OAUTH_SUCCESS_URL:http://localhost:5173/auth/callback}
+    frontend-failure-url: ${APP_OAUTH_FAILURE_URL:http://localhost:5173/auth}
     code-ttl: ${APP_OAUTH_CODE_TTL:PT1M}
 ```
 
-- The client **secret must be supplied through the environment** and rotated if it was ever
-  committed or shared. The client id is public.
+- The callback URL is **pinned** rather than derived from the request. The SPA reaches the
+  backend through the Vite proxy, so a derived value would follow the backend port and break as
+  soon as the port changes. Change `GITHUB_REDIRECT_URI` and the OAuth App together.
+- The client **secret must be supplied through `.env`** and rotated if it was ever committed or
+  shared. The client id is public.
 - Tests set a dummy client id/secret in `src/test/resources/application.properties`.
 - The single-use code lives in Redis (`auth:oauth:code:*`), so Redis must be running.
+
+## Troubleshooting
+
+| Symptom | Cause |
+|---|---|
+| `/auth?error=invalid_client` | `GITHUB_CLIENT_SECRET` is missing or rotated; backend log says `reason=invalid_client` |
+| GitHub shows `redirect_uri_mismatch` | `GITHUB_REDIRECT_URI` and the OAuth App callback differ |
+| `/auth?error=authorization_request_not_found` | The handshake session expired — retry from the auth page |
+| `/auth?error=account_conflict` | The verified email is linked to another provider identity |
+
 
 ## Accounts
 

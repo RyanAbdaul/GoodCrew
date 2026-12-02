@@ -194,6 +194,78 @@ public class GlobalExceptionHandler {
                         request.getRequestURI(), null));
     }
 
+    @ExceptionHandler({InvalidRepositoryUrlException.class, InvalidRepositoryPathException.class})
+    ResponseEntity<ApiError> handleInvalidRepositoryInput(
+            RuntimeException ex,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.badRequest()
+                .body(ApiError.of(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI(), null));
+    }
+
+    @ExceptionHandler(RepositoryNotFoundException.class)
+    ResponseEntity<ApiError> handleRepositoryNotFound(
+            RepositoryNotFoundException ex,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiError.of(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI(), null));
+    }
+
+    @ExceptionHandler(RepositoryAccessDeniedException.class)
+    ResponseEntity<ApiError> handleRepositoryAccessDenied(
+            RepositoryAccessDeniedException ex,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ApiError.of(HttpStatus.FORBIDDEN, ex.getMessage(), request.getRequestURI(), null));
+    }
+
+    @ExceptionHandler(RepositoryNotLinkedException.class)
+    ResponseEntity<ApiError> handleRepositoryNotLinked(
+            RepositoryNotLinkedException ex,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiError.of(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI(), null));
+    }
+
+    @ExceptionHandler(RepositoryRateLimitedException.class)
+    ResponseEntity<ApiError> handleRepositoryRateLimited(
+            RepositoryRateLimitedException ex,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(ApiError.of(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), request.getRequestURI(), null));
+    }
+
+    @ExceptionHandler(RepositoryFileTooLargeException.class)
+    ResponseEntity<ApiError> handleRepositoryFileTooLarge(
+            RepositoryFileTooLargeException ex,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(ApiError.of(HttpStatus.PAYLOAD_TOO_LARGE, ex.getMessage(), request.getRequestURI(), null));
+    }
+
+    @ExceptionHandler(RepositoryFileNotTextException.class)
+    ResponseEntity<ApiError> handleRepositoryFileNotText(
+            RepositoryFileNotTextException ex,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                .body(ApiError.of(HttpStatus.UNSUPPORTED_MEDIA_TYPE, ex.getMessage(), request.getRequestURI(), null));
+    }
+
+    @ExceptionHandler(RepositoryUnavailableException.class)
+    ResponseEntity<ApiError> handleRepositoryUnavailable(
+            RepositoryUnavailableException ex,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(ApiError.of(HttpStatus.BAD_GATEWAY, ex.getMessage(), request.getRequestURI(), null));
+    }
+
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiError> handleUnexpected(Exception ex, HttpServletRequest request) {
         log.error("Unhandled exception for {}", request.getRequestURI(), ex);

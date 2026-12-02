@@ -4,6 +4,9 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 
+# Local credentials loaded by spring.config.import
+.env
+
 ### STS ###
 .apt_generated
 .classpath
