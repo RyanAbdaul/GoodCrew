@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -43,18 +44,21 @@ public class GitHubRepositoryClient {
 
     private final RestClient restClient;
     private final String token;
+    private final GitHubAppAuth appAuth;
 
-    public GitHubRepositoryClient(@Value("${GITHUB_TOKEN:}") String token) {
+    public GitHubRepositoryClient(@Value("${GITHUB_TOKEN:}") String token, GitHubAppAuth appAuth) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(TIMEOUT);
         requestFactory.setReadTimeout(TIMEOUT);
         this.restClient = RestClient.builder().requestFactory(requestFactory).build();
         this.token = token == null ? "" : token.trim();
+        this.appAuth = appAuth;
     }
 
     public GitHubRepository repository(String owner, String name) {
         Map<String, Object> body = getJson(
-                URI.create(API + "/repos/" + segment(owner) + "/" + segment(name))
+                URI.create(API + "/repos/" + segment(owner) + "/" + segment(name)),
+                tokenFor(owner, name)
         );
 
         return new GitHubRepository(
@@ -71,7 +75,7 @@ public class GitHubRepositoryClient {
         Map<String, Object> body = getJson(URI.create(
                 API + "/repos/" + segment(owner) + "/" + segment(name)
                         + "/git/trees/" + segment(ref) + "?recursive=1"
-        ));
+        ), tokenFor(owner, name));
 
         Object rawTree = body.get("tree");
         if (!(rawTree instanceof List<?> entries)) {
@@ -96,17 +100,37 @@ public class GitHubRepositoryClient {
         byte[] content = getRaw(URI.create(
                 API + "/repos/" + segment(owner) + "/" + segment(name)
                         + "/contents/" + encodePath(path) + "?ref=" + segment(ref)
-        ));
+        ), tokenFor(owner, name), "application/vnd.github.raw");
 
         return new GitHubFile(path, content);
     }
 
-    private Map<String, Object> getJson(URI uri) {
+    /**
+     * The whole repository at {@code ref} as one zip archive (a single GitHub request). GitHub
+     * redirects to a short-lived download URL, which the HTTP client follows.
+     */
+    public byte[] zipball(String owner, String name, String ref) {
+        return getRaw(URI.create(
+                API + "/repos/" + segment(owner) + "/" + segment(name) + "/zipball/" + segment(ref)
+        ), tokenFor(owner, name), ACCEPT_JSON);
+    }
+
+    /** Where a Team Lead installs the GitHub App to share a private repository, if configured. */
+    public Optional<String> appInstallUrl() {
+        return appAuth.installUrl();
+    }
+
+    /** GitHub App installation token for this repo, else the server GITHUB_TOKEN, else none. */
+    private String tokenFor(String owner, String name) {
+        return appAuth.installationToken(owner, name).orElse(token);
+    }
+
+    private Map<String, Object> getJson(URI uri, String authToken) {
         try {
             Map<String, Object> body = restClient
                     .get()
                     .uri(uri)
-                    .headers(this::applyHeaders)
+                    .headers(headers -> applyHeaders(headers, authToken))
                     .retrieve()
                     .body(new ParameterizedTypeReference<Map<String, Object>>() {
                     });
@@ -120,14 +144,14 @@ public class GitHubRepositoryClient {
         }
     }
 
-    private byte[] getRaw(URI uri) {
+    private byte[] getRaw(URI uri, String authToken, String accept) {
         try {
             byte[] body = restClient
                     .get()
                     .uri(uri)
                     .headers(headers -> {
-                        applyHeaders(headers);
-                        headers.set(HttpHeaders.ACCEPT, "application/vnd.github.raw");
+                        applyHeaders(headers, authToken);
+                        headers.set(HttpHeaders.ACCEPT, accept);
                     })
                     .retrieve()
                     .body(byte[].class);
@@ -141,11 +165,11 @@ public class GitHubRepositoryClient {
         }
     }
 
-    private void applyHeaders(HttpHeaders headers) {
+    private static void applyHeaders(HttpHeaders headers, String authToken) {
         headers.set(HttpHeaders.ACCEPT, ACCEPT_JSON);
         headers.set("X-GitHub-Api-Version", API_VERSION);
-        if (!token.isBlank()) {
-            headers.set(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+        if (authToken != null && !authToken.isBlank()) {
+            headers.set(HttpHeaders.AUTHORIZATION, "Bearer " + authToken);
         }
     }
 
@@ -160,8 +184,8 @@ public class GitHubRepositoryClient {
         }
         if (status == HttpStatus.FORBIDDEN || status == HttpStatus.UNAUTHORIZED) {
             return new RepositoryAccessDeniedException(
-                    "GitHub refused access. Private repositories need a server GITHUB_TOKEN "
-                            + "with read access.");
+                    "GitHub refused access. For a private repository, install the GoodCrew "
+                            + "GitHub App on it first.");
         }
 
         log.warn("GitHub request failed with status {}", ex.getStatusCode().value());

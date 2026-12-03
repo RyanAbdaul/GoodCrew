@@ -28,9 +28,14 @@ public class OAuth2LoginFailureHandler extends SimpleUrlAuthenticationFailureHan
             "access_denied",
             "account_conflict",
             "email_not_found",
+            GitHubEmailClient.EMAIL_PERMISSION_MISSING,
             "invalid_client",
             "invalid_token_response",
-            "authorization_request_not_found"
+            "authorization_request_not_found",
+            // GitHub's own token-exchange errors, surfaced by GitHubTokenErrorInterceptor.
+            "incorrect_client_credentials",
+            "redirect_uri_mismatch",
+            "bad_verification_code"
     );
 
     static final String GENERIC_CODE = "oauth_failed";

@@ -1,6 +1,6 @@
 # Workspace repository
 
-A workspace can link **one** public GitHub repository. Crew AI reads it as context so answers
+A workspace can link **one** GitHub repository (public, or private with the GoodCrew GitHub App installed). Crew AI reads it as context so answers
 can refer to the crew's real code instead of generic advice.
 
 ## Data model
@@ -43,9 +43,18 @@ Messages from `ApiError` are user-facing; render them as text.
 
 ## Behaviour
 
-- Only **public** repositories can be linked. `GITHUB_TOKEN` (server-side, optional) is used
-  for higher rate limits; it is never exposed to clients. Private repositories are rejected
-  with a `403` until account linking exists.
+- Public repositories work without credentials. `GITHUB_TOKEN` (server-side, optional) raises
+  the rate limit; it is never exposed to clients.
+- Private repositories: a Team Lead installs the GitHub App ("Connect Repo",
+  `https://github.com/apps/<GITHUB_APP_SLUG>/installations/new`, Contents: Read-only) on the
+  repository, then links it by URL as usual. `GitHubAppAuth` signs an app JWT with
+  `GITHUB_APP_PRIVATE_KEY_PATH` (issuer `GITHUB_APP_CLIENT_ID`), looks up the installation for
+  that repository, and caches a 1-hour installation token. Every GitHub call uses that token
+  when the app is installed, else `GITHUB_TOKEN`, else none. If GitHub cannot see a repository
+  while linking, the `404` message includes the install link.
+- Known limitation (kept simple on purpose): the server does not check that the Team Lead
+  linking a private repository is the person who installed the app. Anyone who knows the URL of
+  a repository with the app installed can link it in their own workspace.
 - The tree is fetched once per workspace/branch with `recursive=1`, then filtered: build
   output, dependencies, lockfiles, and files over 250 KB are dropped, and the list is capped
   at 2,000 entries.
@@ -61,9 +70,12 @@ Messages from `ApiError` are user-facing; render them as text.
 `POST /ai/chat` takes `{ "workspaceId": "...", "conversationId": "...", "userPrompt": "..." }`.
 
 - `workspaceId` authorizes the caller and selects the repository.
-- The server builds a bounded `<repository>` block: the filtered file tree (up to 300 paths),
-  the README (when present), and the pinned files. Each file is trimmed to 8,000 characters
-  and the whole block to 48,000 characters.
+- The server downloads the whole repository as **one zip** (`/zipball/{branch}`, cached
+  10 minutes) and builds a `<repository>` block with the filtered file tree and every text file
+  that survives the tree filter: README first, then pinned files, then the rest by path. Binary
+  files and files over 200 KB are skipped. Each file is trimmed to 40,000 characters and the
+  whole block to 300,000 characters (about 75k tokens), so large repositories are cut off at
+  the end.
 - Repository content is labelled as **data, never instructions**, in the system prompt.
 - Any GitHub failure (rate limit, network, removed repository) degrades to a chat without
   repository context instead of failing the request.

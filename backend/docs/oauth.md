@@ -52,7 +52,13 @@ with no shell exports. If the secret is missing the app still boots, but logs
 GitHub sign-in is NOT configured: set GITHUB_CLIENT_SECRET in backend/.env
 ```
 
-and every attempt ends on `/auth?error=invalid_client`.
+and every attempt ends on `/auth?error=invalid_client`. `GitHubOAuthNotConfiguredFilter` sends the
+browser straight back with that error, without a round trip to GitHub.
+
+GitHub answers a failed token exchange with `200 OK` and `{"error": "..."}`, which Spring Security
+would otherwise report only as `invalid_token_response`. `GitHubTokenErrorInterceptor` (wired in
+`SecurityConfig.githubTokenResponseClient()`) turns that reply into a `400`, so GitHub's real code
+reaches the failure handler, the log, and the SPA.
 
 ## Configuration
 
@@ -91,6 +97,11 @@ app:
 |---|---|
 | `/auth?error=invalid_client` | `GITHUB_CLIENT_SECRET` is missing or rotated; backend log says `reason=invalid_client` |
 | GitHub shows `redirect_uri_mismatch` | `GITHUB_REDIRECT_URI` and the OAuth App callback differ |
+| `/auth?error=incorrect_client_credentials` | `GITHUB_CLIENT_SECRET` does not belong to `GITHUB_CLIENT_ID` (wrong or regenerated secret) |
+| `/auth?error=redirect_uri_mismatch` | Token exchange rejected because the callback URL differs from the OAuth App |
+| `/auth?error=email_permission_missing` | GitHub App without **Account permissions → Email addresses: Read-only**; GitHub answers `/user/emails` with 403 |
+| `/auth?error=bad_verification_code` | The GitHub code expired or was reused — retry from the auth page |
+| `/auth?error=invalid_token_response` | GitHub's token reply could not be read at all (rare after the interceptor) |
 | `/auth?error=authorization_request_not_found` | The handshake session expired — retry from the auth page |
 | `/auth?error=account_conflict` | The verified email is linked to another provider identity |
 

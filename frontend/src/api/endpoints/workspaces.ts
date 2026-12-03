@@ -26,12 +26,9 @@ export const workspacesApi = {
   },
 
   explore(params: ExploreWorkspacesParams = {}, signal?: AbortSignal) {
-    return apiRequest<PageResponse<WorkspaceSummaryResponse>>(
-      `/workspaces/explore${buildQuery({
-        status: params.status,
-        page: params.page ?? 0,
-        size: params.size ?? 9,
-      })}`,
+    // Returns a plain array (not PageResponse); the Explore page pages it locally.
+    return apiRequest<WorkspaceSummaryResponse[]>(
+      `/workspaces/explore${buildQuery({ status: params.status })}`,
       { signal },
     )
   },

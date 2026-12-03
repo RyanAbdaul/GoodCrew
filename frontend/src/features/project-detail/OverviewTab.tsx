@@ -209,7 +209,7 @@ export function OverviewTab({
 
           {!repository.isLoading && !repository.data && !repository.isError && (
             <p className="mt-3 text-[11.5px] leading-relaxed text-muted">
-              No repository linked yet. A team lead can connect a public GitHub repository.
+              No repository linked yet. A team lead can connect a GitHub repository.
             </p>
           )}
         </Card>

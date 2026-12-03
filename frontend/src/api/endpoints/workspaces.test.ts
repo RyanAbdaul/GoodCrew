@@ -14,20 +14,20 @@ beforeEach(() => {
 })
 
 describe('workspacesApi.explore', () => {
-  it('queries discoverable workspaces with status and pagination', () => {
+  it('queries discoverable workspaces by status', () => {
     const signal = new AbortController().signal
 
-    workspacesApi.explore({ status: 'ACTIVE', page: 2, size: 9 }, signal)
+    workspacesApi.explore({ status: 'ACTIVE' }, signal)
 
-    expect(request).toHaveBeenCalledWith('/workspaces/explore?status=ACTIVE&page=2&size=9', {
+    expect(request).toHaveBeenCalledWith('/workspaces/explore?status=ACTIVE', {
       signal,
     })
   })
 
-  it('uses the explorer defaults without requesting closed or completed workspaces', () => {
+  it('sends no paging params because the backend returns a plain list', () => {
     workspacesApi.explore()
 
-    expect(request).toHaveBeenCalledWith('/workspaces/explore?page=0&size=9', {
+    expect(request).toHaveBeenCalledWith('/workspaces/explore', {
       signal: undefined,
     })
   })

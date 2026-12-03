@@ -1,5 +1,11 @@
 package com.codecrew.app.service;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import com.codecrew.app.client.GitHubRepositoryClient;
 import com.codecrew.app.client.GitHubRepositoryClient.GitHubFile;
 import com.codecrew.app.client.GitHubRepositoryClient.GitHubRepository;
@@ -92,22 +98,51 @@ class RepositoryServiceImplTest {
     }
 
     @Test
-    void rejectsPrivateRepositories() {
+    void linksAPrivateRepositoryTheServerCanRead() {
+        // Arrange: GitHub only returns a private repo when the GitHub App is installed on it.
+        User lead = user("Ada");
+        Workspace workspace = workspace(lead);
+        stubMember(workspace, lead, WorkspaceRole.TEAM_LEAD);
+        when(workspaceRepository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
+        when(linkRepository.findById(workspace.getId())).thenReturn(Optional.empty());
+        when(githubClient.repository("owner", "secret")).thenReturn(
+                new GitHubRepository("owner", "secret", "owner/secret",
+                        "https://github.com/owner/secret", "main", true));
+
+        // Act
+        RepositoryResponse response = service.link(
+                workspace.getId(),
+                new LinkRepositoryRequest("https://github.com/owner/secret"),
+                lead
+        );
+
+        // Assert
+        assertTrue(response.privateRepository());
+        verify(linkRepository).saveAndFlush(any(WorkspaceRepositoryLink.class));
+    }
+
+    @Test
+    void pointsToTheGitHubAppWhenARepositoryIsNotVisible() {
         // Arrange
         User lead = user("Ada");
         Workspace workspace = workspace(lead);
         stubMember(workspace, lead, WorkspaceRole.TEAM_LEAD);
         when(workspaceRepository.findById(workspace.getId())).thenReturn(Optional.of(workspace));
-        when(githubClient.repository("owner", "secret")).thenReturn(
-                new GitHubRepository("owner", "secret", "owner/secret",
-                        "https://github.com/owner/secret", "main", true));
+        when(githubClient.repository("owner", "secret"))
+                .thenThrow(new RepositoryNotFoundException("requested repository or file"));
+        when(githubClient.appInstallUrl())
+                .thenReturn(Optional.of("https://github.com/apps/connect-repo/installations/new"));
 
-        // Act + Assert
-        assertThrows(RepositoryAccessDeniedException.class, () -> service.link(
+        // Act
+        RepositoryNotFoundException ex = assertThrows(RepositoryNotFoundException.class, () -> service.link(
                 workspace.getId(),
                 new LinkRepositoryRequest("https://github.com/owner/secret"),
                 lead
         ));
+
+        // Assert
+        assertTrue(ex.getMessage().contains("owner/secret"));
+        assertTrue(ex.getMessage().contains("https://github.com/apps/connect-repo/installations/new"));
         verify(linkRepository, never()).saveAndFlush(any());
     }
 
@@ -245,7 +280,7 @@ class RepositoryServiceImplTest {
     }
 
     @Test
-    void buildsContextFromTheReadmeAndPinnedFiles() {
+    void buildsContextFromTheWholeRepositoryWithPinnedFilesFirst() throws Exception {
         // Arrange
         User lead = user("Ada");
         Workspace workspace = workspace(lead);
@@ -254,14 +289,20 @@ class RepositoryServiceImplTest {
         when(linkRepository.findById(workspace.getId())).thenReturn(Optional.of(link));
         when(githubClient.tree("owner", "repo", "main")).thenReturn(List.of(
                 tree("README.md", 20),
-                tree("src/App.tsx", 20)
+                tree("src/App.tsx", 20),
+                tree("src/api.ts", 20),
+                tree("logo.png", 20),
+                tree("node_modules/lib/index.js", 20)
         ));
         when(contextFileRepository.findByIdWorkspaceIdOrderByIdPathAsc(workspace.getId()))
-                .thenReturn(List.of(WorkspaceAiContextFile.create(link, "src/App.tsx", "sha-app", 20, lead)));
-        when(githubClient.file("owner", "repo", "README.md", "main"))
-                .thenReturn(new GitHubFile("README.md", "# Repo".getBytes(StandardCharsets.UTF_8)));
-        when(githubClient.file("owner", "repo", "src/App.tsx", "main"))
-                .thenReturn(new GitHubFile("src/App.tsx", "export const App = 1".getBytes(StandardCharsets.UTF_8)));
+                .thenReturn(List.of(WorkspaceAiContextFile.create(link, "src/api.ts", "sha-api", 20, lead)));
+        when(githubClient.zipball("owner", "repo", "main")).thenReturn(zip(Map.of(
+                "README.md", "# Repo",
+                "src/App.tsx", "export const App = 1",
+                "src/api.ts", "export const api = 2",
+                "logo.png", "PNG\0binary",
+                "node_modules/lib/index.js", "ignored dependency"
+        )));
 
         // Act
         String context = service.aiContextFor(workspace.getId(), lead);
@@ -271,6 +312,11 @@ class RepositoryServiceImplTest {
         assertTrue(context.contains("# Repo"));
         assertTrue(context.contains("export const App = 1"));
         assertTrue(context.contains("<file_tree>"));
+        assertTrue(context.indexOf("export const api = 2") < context.indexOf("export const App = 1"),
+                "pinned files come before the rest of the repository");
+        assertFalse(context.contains("binary"));
+        assertFalse(context.contains("ignored dependency"));
+        verify(githubClient, never()).file(any(), any(), any(), any());
     }
 
     @Test
@@ -317,6 +363,21 @@ class RepositoryServiceImplTest {
                 "main",
                 false
         );
+    }
+
+    /** A zip shaped like GitHub's zipball: everything inside one top-level folder. */
+    private static byte[] zip(Map<String, String> files) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream out = new ZipOutputStream(bytes)) {
+            out.putNextEntry(new ZipEntry("owner-repo-abc123/"));
+            out.closeEntry();
+            for (Map.Entry<String, String> file : files.entrySet()) {
+                out.putNextEntry(new ZipEntry("owner-repo-abc123/" + file.getKey()));
+                out.write(file.getValue().getBytes(StandardCharsets.UTF_8));
+                out.closeEntry();
+            }
+        }
+        return bytes.toByteArray();
     }
 
     private GitHubTreeEntry tree(String path, int size) {

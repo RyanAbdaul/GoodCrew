@@ -25,7 +25,7 @@ public class GitHubOAuthConfigCheck {
 
     @EventListener(ApplicationReadyEvent.class)
     public void reportConfiguration() {
-        String secret = resolveSecret();
+        String secret = clientSecret();
 
         if (secret.isBlank() || secret.startsWith("${")) {
             log.warn("""
@@ -43,7 +43,7 @@ public class GitHubOAuthConfigCheck {
      * it is not configured, and the environment throws while resolving it. Treat that as missing
      * instead of failing the whole application at startup.
      */
-    private String resolveSecret() {
+    public String clientSecret() {
         try {
             return environment.getProperty(CLIENT_SECRET_PROPERTY, "");
         } catch (RuntimeException ex) {

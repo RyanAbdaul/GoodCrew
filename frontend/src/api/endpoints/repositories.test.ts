@@ -22,6 +22,14 @@ describe('repositoriesApi', () => {
     expect(request).toHaveBeenCalledWith('/workspaces/workspace-1/repository', { signal })
   })
 
+  it('returns null, not undefined, when no repository is linked (204)', async () => {
+    // Regression: TanStack Query treats `undefined` data as an error ("data is undefined"),
+    // which broke the Repository tab for every project without a linked repository.
+    request.mockResolvedValueOnce(undefined)
+
+    await expect(repositoriesApi.get('workspace-1')).resolves.toBeNull()
+  })
+
   it('links a repository by URL', () => {
     repositoriesApi.link('workspace-1', 'https://github.com/owner/repo')
 
@@ -68,9 +76,9 @@ describe('repositoriesApi', () => {
   it('replaces the pinned AI context files', () => {
     repositoriesApi.updateAiContext('workspace-1', ['README.md', 'src/App.tsx'])
 
-    expect(request).toHaveBeenCalledWith(
-      '/workspaces/workspace-1/repository/ai-context',
-      { method: 'PUT', body: { paths: ['README.md', 'src/App.tsx'] } },
-    )
+    expect(request).toHaveBeenCalledWith('/workspaces/workspace-1/repository/ai-context', {
+      method: 'PUT',
+      body: { paths: ['README.md', 'src/App.tsx'] },
+    })
   })
 })

@@ -17,6 +17,7 @@ import { ProjectCardSkeleton } from '@/components/ui/Skeleton'
 import { ApplyApplicationDialog } from '@/features/applications/ApplyApplicationDialog'
 import { dueSummary, formatRelative } from '@/lib/dates'
 import { initials } from '@/lib/format'
+import { paginate } from '@/lib/pagination'
 import { useDocumentTitle } from '@/lib/useDocumentTitle'
 import { cn } from '@/lib/cn'
 
@@ -33,7 +34,7 @@ export default function ExplorePage() {
   const statusParam = params.get('status')
   const status = statusParam === 'PENDING' || statusParam === 'ACTIVE' ? statusParam : undefined
   const page = Math.max(0, Number(params.get('page') ?? '0') || 0)
-  const query = useExploreWorkspaces({ status, page, size: PAGE_SIZE })
+  const query = useExploreWorkspaces({ status })
   const applicationsQuery = useApplications()
   const ownWorkspacesQuery = useWorkspaces({ page: 0, size: 100 })
   const [selected, setSelected] = useState<WorkspaceSummaryResponse | null>(null)
@@ -45,10 +46,7 @@ export default function ExplorePage() {
   const applicationsByWorkspace = useMemo(
     () =>
       new Map(
-        (applicationsQuery.data ?? []).map((application) => [
-          application.workspaceId,
-          application,
-        ]),
+        (applicationsQuery.data ?? []).map((application) => [application.workspaceId, application]),
       ),
     [applicationsQuery.data],
   )
@@ -69,9 +67,16 @@ export default function ExplorePage() {
     window.scrollTo({ top: 0 })
   }
 
-  const workspaces = (query.data?.content ?? []).filter(
-    (workspace) => workspace.status === 'PENDING' || workspace.status === 'ACTIVE',
+  // The explore endpoint returns every match as a plain array, so filter and page here.
+  const openWorkspaces = useMemo(
+    () =>
+      (query.data ?? []).filter(
+        (workspace) => workspace.status === 'PENDING' || workspace.status === 'ACTIVE',
+      ),
+    [query.data],
   )
+  const pageData = paginate(openWorkspaces, page, PAGE_SIZE)
+  const workspaces = pageData.content
 
   return (
     <div>
@@ -127,14 +132,12 @@ export default function ExplorePage() {
               </Reveal>
             ))}
           </div>
-          {query.data && (
-            <Pagination
-              page={query.data.page}
-              totalPages={query.data.totalPages}
-              onChange={setPage}
-              className="mt-6"
-            />
-          )}
+          <Pagination
+            page={pageData.page}
+            totalPages={pageData.totalPages}
+            onChange={setPage}
+            className="mt-6"
+          />
         </>
       ) : (
         <EmptyState

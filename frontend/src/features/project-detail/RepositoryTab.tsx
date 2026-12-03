@@ -37,13 +37,7 @@ import { formatFileSize } from '@/lib/cv'
 import { cn } from '@/lib/cn'
 import { getErrorMessage } from '@/lib/errors'
 
-export function RepositoryTab({
-  workspaceId,
-  isLead,
-}: {
-  workspaceId: string
-  isLead: boolean
-}) {
+export function RepositoryTab({ workspaceId, isLead }: { workspaceId: string; isLead: boolean }) {
   const repository = useRepository(workspaceId)
   const [directory, setDirectory] = useState('')
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
@@ -67,7 +61,9 @@ export function RepositoryTab({
 
     try {
       await updateContext.mutateAsync(next)
-      toast.success(pinnedPaths.has(path) ? 'Removed from Crew AI context' : 'Added to Crew AI context')
+      toast.success(
+        pinnedPaths.has(path) ? 'Removed from Crew AI context' : 'Added to Crew AI context',
+      )
     } catch (error) {
       toast.error(getErrorMessage(error))
     }
@@ -100,8 +96,8 @@ export function RepositoryTab({
           title="No repository linked yet"
           description={
             isLead
-              ? 'Connect the GitHub repository this crew works in. Crew AI can then read the README, the file tree, and any files you pin to it.'
-              : 'A team lead can connect the GitHub repository this crew works in. Once it is linked, Crew AI can read the code you pin.'
+              ? 'Connect the GitHub repository this crew works in. Crew AI then reads the whole repository, pinned files first. For a private repository, install the GoodCrew GitHub App on it before linking.'
+              : 'A team lead can connect the GitHub repository this crew works in. Once it is linked, Crew AI reads the whole repository.'
           }
           action={
             isLead ? (
@@ -113,11 +109,7 @@ export function RepositoryTab({
           }
         />
 
-        <LinkRepositoryDialog
-          workspaceId={workspaceId}
-          open={linking}
-          onOpenChange={setLinking}
-        />
+        <LinkRepositoryDialog workspaceId={workspaceId} open={linking} onOpenChange={setLinking} />
       </>
     )
   }
@@ -379,8 +371,8 @@ export function RepositoryTab({
 
             {context.data && context.data.files.length === 0 && (
               <p className="mt-3 text-[12.5px] leading-relaxed text-muted">
-                Nothing pinned yet. The README is always included; pin the files the crew asks
-                about most.
+                Nothing pinned yet. The README is always included; pin the files the crew asks about
+                most.
               </p>
             )}
 
@@ -422,8 +414,8 @@ export function RepositoryTab({
               <li>The README and the file tree are always available to Crew AI.</li>
               <li>Pinned files are sent with each prompt, trimmed to a token budget.</li>
               <li>
-                Repository content is treated as data, never as instructions. Private
-                repositories are not supported yet.
+                Repository content is treated as data, never as instructions. Private repositories
+                are not supported yet.
               </li>
             </ul>
             <Link

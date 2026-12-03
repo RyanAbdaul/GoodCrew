@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -40,14 +40,32 @@ function json(value: unknown) {
   })
 }
 
-function workspacePage(page = 0): PageResponse<WorkspaceSummaryResponse> {
+function workspacePage(
+  content: WorkspaceSummaryResponse[],
+): PageResponse<WorkspaceSummaryResponse> {
   return {
-    content: [workspace],
-    page,
-    size: 9,
-    totalElements: 12,
-    totalPages: 2,
+    content,
+    page: 0,
+    size: 100,
+    totalElements: content.length,
+    totalPages: content.length > 0 ? 1 : 0,
   }
+}
+
+// GET /workspaces/explore returns a plain array, not a PageResponse.
+function exploreList(): WorkspaceSummaryResponse[] {
+  const others = Array.from({ length: 11 }, (_, index) => ({
+    ...workspace,
+    id: `123e4567-e89b-42d3-a456-4266141740${String(index + 10)}`,
+    title: `Crew project ${index + 1}`,
+  }))
+  const closed = {
+    ...workspace,
+    id: '123e4567-e89b-42d3-a456-426614174099',
+    title: 'Closed crew',
+    status: 'CLOSED' as const,
+  }
+  return [workspace, ...others, closed]
 }
 
 function mockApi(isMember = false) {
@@ -56,19 +74,9 @@ function mockApi(isMember = false) {
     const method = init?.method ?? 'GET'
 
     if (method === 'POST') return Promise.resolve(new Response(null, { status: 201 }))
-    if (url.includes('/workspaces/explore')) {
-      const page = Number(new URL(url, 'http://localhost').searchParams.get('page') ?? '0')
-      return Promise.resolve(json(workspacePage(page)))
-    }
+    if (url.includes('/workspaces/explore')) return Promise.resolve(json(exploreList()))
     if (url.includes('/workspaces?')) {
-      return Promise.resolve(
-        json({
-          ...workspacePage(),
-          content: isMember ? [workspace] : [],
-          totalElements: isMember ? 1 : 0,
-          totalPages: isMember ? 1 : 0,
-        }),
-      )
+      return Promise.resolve(json(workspacePage(isMember ? [workspace] : [])))
     }
     if (url.includes('/applications')) return Promise.resolve(json([]))
     throw new Error(`Unexpected request: ${method} ${url}`)
@@ -89,6 +97,10 @@ function renderPage() {
   )
 }
 
+function cardFor(title: string) {
+  return within(screen.getByRole('heading', { name: title }).parentElement as HTMLElement)
+}
+
 function explorerRequest(query: string) {
   return fetchMock.mock.calls.find(
     ([input, init]) =>
@@ -105,7 +117,7 @@ describe('ExplorePage', () => {
     renderPage()
 
     await screen.findByText('AI Study Assistant')
-    await user.click(screen.getByRole('button', { name: 'Apply with your CV' }))
+    await user.click(cardFor(workspace.title).getByRole('button', { name: 'Apply with your CV' }))
     expect(screen.getByRole('dialog')).toHaveTextContent(`Apply to ${workspace.title}`)
     expect(screen.queryByLabelText(/Workspace ID/)).not.toBeInTheDocument()
 
@@ -128,21 +140,35 @@ describe('ExplorePage', () => {
 
     const link = await screen.findByRole('link', { name: 'Open project' })
     expect(link).toHaveAttribute('href', `/app/projects/${workspace.id}`)
-    expect(screen.queryByRole('button', { name: 'Apply with your CV' })).not.toBeInTheDocument()
+    expect(
+      cardFor(workspace.title).queryByRole('button', { name: 'Apply with your CV' }),
+    ).not.toBeInTheDocument()
   })
 
-  it('paginates and filters the explorer through the API', async () => {
+  it('renders the plain-array explore response and pages it locally', async () => {
     const user = userEvent.setup()
     mockApi()
     renderPage()
 
     await screen.findByText('AI Study Assistant')
-    await user.click(screen.getByRole('button', { name: 'Next' }))
-    await waitFor(() => expect(explorerRequest('page=1&size=9')).toBeDefined())
+    expect(screen.getByText('Crew project 8')).toBeInTheDocument()
+    expect(screen.queryByText('Crew project 9')).not.toBeInTheDocument()
+    expect(screen.queryByText('Closed crew')).not.toBeInTheDocument()
 
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByText('Crew project 9')).toBeInTheDocument()
+    expect(screen.getByText('Crew project 11')).toBeInTheDocument()
+    expect(screen.queryByText('AI Study Assistant')).not.toBeInTheDocument()
+    expect(explorerRequest('page=')).toBeUndefined()
+  })
+
+  it('filters the explorer by status through the API', async () => {
+    const user = userEvent.setup()
+    mockApi()
+    renderPage()
+
+    await screen.findByText('AI Study Assistant')
     await user.click(screen.getByRole('button', { name: 'Active' }))
-    await waitFor(() =>
-      expect(explorerRequest('status=ACTIVE&page=0&size=9')).toBeDefined(),
-    )
+    await waitFor(() => expect(explorerRequest('status=ACTIVE')).toBeDefined())
   })
 })

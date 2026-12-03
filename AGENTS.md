@@ -126,13 +126,15 @@ Rules:
 | Method | Path | Access |
 |---|---|---|
 | GET | `/applications?status=` | authenticated, current user's applications |
+| GET | `/applications/{applicationId}` | applicant only, returns the CV file |
 | GET | `/applications/workspaces/{workspaceId}?status=` | authenticated |
 | POST | `/applications/workspaces/{workspaceId}` | authenticated |
 | PATCH | `/applications` | authenticated |
 | DELETE | `/applications/{applicationId}` | authenticated |
 
-- Application lists are plain arrays, not `PageResponse`. `ApplicationResponse.status` is a string;
-  do not invent a client-only status enum.
+- Application lists are plain arrays, not `PageResponse`. So is `GET /workspaces/explore`
+  (it ignores `page`/`size`); the Explore page filters and pages it locally with `lib/pagination.ts`.
+  `ApplicationResponse.status` is a string; do not invent a client-only status enum.
 - Apply sends `multipart/form-data` with only `cv` and returns `201` with no body.
 - Replacing a CV sends `applicationId` and `cv` as multipart fields to `PATCH /applications` and
   returns `204`. Withdrawal returns `204`.
@@ -222,14 +224,17 @@ Rules:
 | GET | `/workspaces/{id}/repository/ai-context` | member |
 | PUT | `/workspaces/{id}/repository/ai-context` | Team Lead |
 
-- One public GitHub repository per workspace. `GET` returns `204` when nothing is linked.
+- One GitHub repository per workspace (public, or private with the GitHub App installed). `GET` returns `204` when nothing is linked.
 - `PUT` body is `{ "url": "https://github.com/owner/name" }`. Re-linking clears the pinned
   AI files. `DELETE` clears the link and the pins.
 - `tree` returns direct children of `path` (`""` = root): directories first, then files.
 - `file` returns one text file (max 200 KB). Binary files are `415`, oversized files `413`.
 - `ai-context` body is `{ "paths": [...] }`, max 20 files. Paths must exist in the tree.
-- Only public repositories are supported for now. Private repositories are rejected with a
-  `403`; the optional server-side `GITHUB_TOKEN` only raises the rate limit.
+- Private repositories need the GoodCrew GitHub App (Contents: Read-only) installed on them;
+  config is `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_SLUG`, `GITHUB_APP_PRIVATE_KEY_PATH` in
+  `backend/.env`. The optional `GITHUB_TOKEN` only raises the public rate limit.
+- Crew AI reads the whole repository (one zip download), pinned files first, capped at about
+  75k tokens. Pinning now only sets priority.
 - GitHub failures surface as `429` (rate limit), `502` (unreachable), or `404` (missing).
   Crew AI degrades gracefully: a GitHub failure means the prompt is sent without repo context.
 - Repository state is TanStack Query state (`api/queries/repositories.ts`). The Repository tab
@@ -412,19 +417,18 @@ Do not invent endpoints or fake data to hide these:
 
 - No user search — members are added by UUID. Profile shows the member ID with copy.
 - No profile editing — name/email/roles are read-only from `/auth/me`.
-- Workspace discovery is available through `GET /workspaces/explore` but is not wired into
-  the frontend. The Applications page accepts a workspace ID; `GET /workspaces` still returns
-  only workspaces you belong to.
-- No candidate acceptance/rejection or CV-download endpoints are in the supplied application
-  contract. Do not fake those actions.
+- Workspace discovery uses `GET /workspaces/explore` on the Explore page. `GET /workspaces`
+  still returns only workspaces you belong to.
+- No candidate acceptance/rejection endpoint is exposed, so team leads cannot review applicants
+  yet. `GET /applications/{applicationId}` returns the CV to the applicant only. Do not fake
+  review actions.
 - No OAuth providers other than GitHub, no notifications, shared workspace files, or meetings.
 - Crew AI is a beta text assistant. It has no history endpoint, clear-memory endpoint,
   streaming, citations, or real model routing. The model/reasoning pickers are demo UI only,
   and the custom model form does not connect to a provider or persist credentials. The
   transcript is client-side and the backend only remembers a short in-memory window per
-  workspace; do not fake persistence or tool use. Repository context is limited to the linked
-  public GitHub repository (README, file tree, pinned files) — there is no code search,
-  private repository access, or write-back.
+  workspace; do not fake persistence or tool use. Repository context is the linked GitHub
+  repository's text files (whole repo, size-capped) — there is no code search or write-back.
 - Chat has no unread counts, read receipts, typing indicators, reactions, attachments,
   search, or cross-workspace inbox. Do not fake those in the UI.
 - Gamification is client-derived and does not sync across devices.

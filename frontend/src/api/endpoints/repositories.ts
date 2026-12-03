@@ -7,11 +7,14 @@ import type {
 } from '../types'
 
 export const repositoriesApi = {
-  get(workspaceId: string, signal?: AbortSignal) {
-    return apiRequest<RepositoryResponse | undefined>(
+  /** The linked repository, or `null` when nothing is linked (the backend answers 204). */
+  async get(workspaceId: string, signal?: AbortSignal): Promise<RepositoryResponse | null> {
+    // TanStack Query rejects `undefined` as data, so "no repository" must be `null`.
+    const repository = await apiRequest<RepositoryResponse | undefined>(
       `/workspaces/${workspaceId}/repository`,
       { signal },
     )
+    return repository ?? null
   },
 
   link(workspaceId: string, url: string) {
@@ -40,16 +43,15 @@ export const repositoriesApi = {
   },
 
   aiContext(workspaceId: string, signal?: AbortSignal) {
-    return apiRequest<AiContextResponse>(
-      `/workspaces/${workspaceId}/repository/ai-context`,
-      { signal },
-    )
+    return apiRequest<AiContextResponse>(`/workspaces/${workspaceId}/repository/ai-context`, {
+      signal,
+    })
   },
 
   updateAiContext(workspaceId: string, paths: string[]) {
-    return apiRequest<AiContextResponse>(
-      `/workspaces/${workspaceId}/repository/ai-context`,
-      { method: 'PUT', body: { paths } },
-    )
+    return apiRequest<AiContextResponse>(`/workspaces/${workspaceId}/repository/ai-context`, {
+      method: 'PUT',
+      body: { paths },
+    })
   },
 }

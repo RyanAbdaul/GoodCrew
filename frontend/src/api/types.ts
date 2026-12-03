@@ -184,8 +184,6 @@ export interface ListWorkspacesParams {
 
 export interface ExploreWorkspacesParams {
   status?: 'PENDING' | 'ACTIVE'
-  page?: number
-  size?: number
 }
 
 export interface ListMessagesParams {

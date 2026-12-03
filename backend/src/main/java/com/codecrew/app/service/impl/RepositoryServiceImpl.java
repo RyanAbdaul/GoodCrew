@@ -1,5 +1,11 @@
 package com.codecrew.app.service.impl;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import com.codecrew.app.client.GitHubRepositoryClient;
 import com.codecrew.app.client.GitHubRepositoryClient.GitHubFile;
 import com.codecrew.app.client.GitHubRepositoryClient.GitHubRepository;
@@ -67,6 +73,7 @@ public class RepositoryServiceImpl implements RepositoryService {
 
     private final Map<String, Cached<List<Entry>>> treeCache = new ConcurrentHashMap<>();
     private final Map<String, Cached<byte[]>> fileCache = new ConcurrentHashMap<>();
+    private final Map<String, Cached<Map<String, String>>> repositoryFilesCache = new ConcurrentHashMap<>();
 
     @Override
     @Transactional(readOnly = true)
@@ -85,12 +92,16 @@ public class RepositoryServiceImpl implements RepositoryService {
         requireTeamLead(workspaceId, currentUser.getId());
 
         RepositoryUrls.Parsed parsed = RepositoryUrls.parse(request.url());
-        GitHubRepository repository = githubClient.repository(parsed.owner(), parsed.name());
-
-        if (repository.privateRepository()) {
-            throw new RepositoryAccessDeniedException(
-                    "Private repositories are not supported yet. Make the repository public, "
-                            + "or wait for the GitHub connection feature.");
+        // Private repositories resolve only when the GitHub App is installed on them, so a
+        // successful lookup means the server can read it.
+        GitHubRepository repository;
+        try {
+            repository = githubClient.repository(parsed.owner(), parsed.name());
+        } catch (RepositoryNotFoundException ex) {
+            String fullName = parsed.owner() + "/" + parsed.name();
+            throw githubClient.appInstallUrl()
+                    .map(url -> new RepositoryNotFoundException(fullName, url))
+                    .orElse(ex);
         }
 
         WorkspaceRepositoryLink link = linkRepository.findById(workspaceId)
@@ -116,6 +127,7 @@ public class RepositoryServiceImpl implements RepositoryService {
         contextFileRepository.deleteByIdWorkspaceId(workspaceId);
         treeCache.keySet().removeIf(key -> key.startsWith(cachePrefix(workspaceId)));
         fileCache.keySet().removeIf(key -> key.startsWith(cachePrefix(workspaceId)));
+        repositoryFilesCache.keySet().removeIf(key -> key.startsWith(cachePrefix(workspaceId)));
 
         return RepositoryResponse.from(link);
     }
@@ -130,6 +142,7 @@ public class RepositoryServiceImpl implements RepositoryService {
         linkRepository.deleteById(workspaceId);
         treeCache.keySet().removeIf(key -> key.startsWith(cachePrefix(workspaceId)));
         fileCache.keySet().removeIf(key -> key.startsWith(cachePrefix(workspaceId)));
+        repositoryFilesCache.keySet().removeIf(key -> key.startsWith(cachePrefix(workspaceId)));
     }
 
     @Override
@@ -238,42 +251,27 @@ public class RepositoryServiceImpl implements RepositoryService {
 
         try {
             List<Entry> entries = cachedTree(link);
-            List<RepositoryContextBuilder.ContextFile> files = new ArrayList<>();
+            Map<String, String> contents = cachedRepositoryFiles(link, entries);
 
-            Set<String> pinned = new LinkedHashSet<>();
-            for (WorkspaceAiContextFile pinnedFile :
-                    contextFileRepository.findByIdWorkspaceIdOrderByIdPathAsc(workspaceId)) {
-                pinned.add(pinnedFile.path());
-            }
-
-            String readme = entries.stream()
+            // Whole repository: README first, then pinned files, then everything else.
+            Set<String> ordered = new LinkedHashSet<>();
+            entries.stream()
                     .map(Entry::path)
                     .filter(path -> path.equalsIgnoreCase("README.md") || path.equalsIgnoreCase("README"))
                     .findFirst()
-                    .orElse(null);
-
-            List<String> ordered = new ArrayList<>();
-            if (readme != null) {
-                ordered.add(readme);
+                    .ifPresent(ordered::add);
+            for (WorkspaceAiContextFile pinnedFile :
+                    contextFileRepository.findByIdWorkspaceIdOrderByIdPathAsc(workspaceId)) {
+                ordered.add(pinnedFile.path());
             }
-            ordered.addAll(pinned.stream().filter(path -> !path.equals(readme)).toList());
+            entries.forEach(entry -> ordered.add(entry.path()));
 
-            for (String path : ordered.stream().limit(MAX_AI_CONTEXT_FILES).toList()) {
-                Entry entry = entries.stream()
-                        .filter(candidate -> candidate.path().equals(path))
-                        .findFirst()
-                        .orElse(null);
-                if (entry == null || entry.size() > MAX_FILE_BYTES) {
-                    continue;
+            List<RepositoryContextBuilder.ContextFile> files = new ArrayList<>();
+            for (String path : ordered) {
+                String content = contents.get(path);
+                if (content != null) {
+                    files.add(new RepositoryContextBuilder.ContextFile(path, content));
                 }
-                byte[] content = cachedFile(link, entry);
-                if (containsNulByte(content)) {
-                    continue;
-                }
-                files.add(new RepositoryContextBuilder.ContextFile(
-                        path,
-                        new String(content, StandardCharsets.UTF_8)
-                ));
             }
 
             List<String> treePaths = entries.stream().map(Entry::path).toList();
@@ -341,6 +339,51 @@ public class RepositoryServiceImpl implements RepositoryService {
         );
         treeCache.put(key, new Cached<>(entries, Instant.now().plus(CACHE_TTL)));
         return entries;
+    }
+
+    /**
+     * Every readable text file of the linked repository, path to content, downloaded as one zip.
+     * Only paths that survive the tree filter (no node_modules, lock files, ...) are kept, and
+     * binary or oversized files are skipped.
+     */
+    private Map<String, String> cachedRepositoryFiles(WorkspaceRepositoryLink link, List<Entry> entries) {
+        String key = cachePrefix(link.getWorkspaceId()) + "zip:" + link.getDefaultBranch();
+        Cached<Map<String, String>> cached = repositoryFilesCache.get(key);
+
+        if (cached != null && cached.isFresh()) {
+            return cached.value();
+        }
+
+        Set<String> allowed = new HashSet<>();
+        entries.forEach(entry -> allowed.add(entry.path()));
+
+        Map<String, String> files = new HashMap<>();
+        byte[] zip = githubClient.zipball(link.getOwner(), link.getName(), link.getDefaultBranch());
+        try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip))) {
+            ZipEntry zipEntry;
+            while ((zipEntry = in.getNextEntry()) != null) {
+                if (zipEntry.isDirectory()) {
+                    continue;
+                }
+                // GitHub wraps everything in one "<owner>-<repo>-<sha>/" folder.
+                String name = zipEntry.getName();
+                String path = name.substring(name.indexOf('/') + 1);
+                if (!allowed.contains(path)) {
+                    continue;
+                }
+                byte[] content = in.readNBytes(MAX_FILE_BYTES + 1);
+                if (content.length > MAX_FILE_BYTES || containsNulByte(content)) {
+                    continue;
+                }
+                files.put(path, new String(content, StandardCharsets.UTF_8));
+            }
+        } catch (IOException ex) {
+            log.warn("Could not read the repository archive for {}: {}", link.fullName(), ex.getMessage());
+            return Map.of();
+        }
+
+        repositoryFilesCache.put(key, new Cached<>(Map.copyOf(files), Instant.now().plus(CACHE_TTL)));
+        return files;
     }
 
     private byte[] cachedFile(WorkspaceRepositoryLink link, Entry entry) {

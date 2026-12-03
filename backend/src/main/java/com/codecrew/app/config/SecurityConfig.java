@@ -1,5 +1,13 @@
 package com.codecrew.app.config;
 
+import com.codecrew.app.security.oauth.GitHubOAuthNotConfiguredFilter;
+import com.codecrew.app.security.oauth.GitHubTokenErrorInterceptor;
+import org.springframework.http.converter.FormHttpMessageConverter;
+import org.springframework.security.oauth2.client.endpoint.RestClientAuthorizationCodeTokenResponseClient;
+import org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorHandler;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
+import org.springframework.security.oauth2.core.http.converter.OAuth2AccessTokenResponseHttpMessageConverter;
+import org.springframework.web.client.RestClient;
 import com.codecrew.app.security.JwtAuthenticationFilter;
 import com.codecrew.app.security.RestAuthenticationEntryPoint;
 import com.codecrew.app.security.oauth.GitHubOAuth2UserService;
@@ -58,7 +66,9 @@ public class SecurityConfig {
             ChatProperties chatProperties,
             GitHubOAuth2UserService githubOAuth2UserService,
             OAuth2LoginSuccessHandler oauth2LoginSuccessHandler,
-            OAuth2LoginFailureHandler oauth2LoginFailureHandler
+            OAuth2LoginFailureHandler oauth2LoginFailureHandler,
+            GitHubOAuthConfigCheck githubOAuthConfigCheck,
+            OAuthProperties oauthProperties
     ) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
@@ -82,13 +92,40 @@ public class SecurityConfig {
                     auth.anyRequest().authenticated();
                 })
                 .oauth2Login(oauth2 -> oauth2
+                        .tokenEndpoint(token -> token.accessTokenResponseClient(githubTokenResponseClient()))
                         .userInfoEndpoint(userInfo -> userInfo.userService(githubOAuth2UserService))
                         .successHandler(oauth2LoginSuccessHandler)
                         .failureHandler(oauth2LoginFailureHandler))
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(authenticationEntryPoint))
                 .authenticationProvider(authenticationProvider)
+                .addFilterBefore(
+                        new GitHubOAuthNotConfiguredFilter(
+                                githubOAuthConfigCheck::clientSecret,
+                                oauthProperties.frontendFailureUrl()),
+                        OAuth2AuthorizationRequestRedirectFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    /**
+     * Token client for the GitHub code exchange. Same as Spring's default, plus
+     * {@link GitHubTokenErrorInterceptor} so GitHub's 200-with-error replies surface their real
+     * error code instead of a generic {@code invalid_token_response}.
+     */
+    static RestClientAuthorizationCodeTokenResponseClient githubTokenResponseClient() {
+        RestClient restClient = RestClient.builder()
+                .messageConverters(converters -> {
+                    converters.clear();
+                    converters.add(new FormHttpMessageConverter());
+                    converters.add(new OAuth2AccessTokenResponseHttpMessageConverter());
+                })
+                .defaultStatusHandler(new OAuth2ErrorResponseErrorHandler())
+                .requestInterceptor(new GitHubTokenErrorInterceptor())
+                .build();
+        RestClientAuthorizationCodeTokenResponseClient client =
+                new RestClientAuthorizationCodeTokenResponseClient();
+        client.setRestClient(restClient);
+        return client;
     }
 }

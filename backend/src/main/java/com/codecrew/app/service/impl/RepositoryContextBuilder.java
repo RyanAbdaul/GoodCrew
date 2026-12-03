@@ -8,9 +8,10 @@ import java.util.List;
  */
 public final class RepositoryContextBuilder {
 
-    static final int MAX_FILE_CHARS = 8_000;
-    static final int MAX_TOTAL_CHARS = 48_000;
-    static final int MAX_TREE_ENTRIES = 300;
+    // Roughly 75k tokens in total: the whole repository for small projects, within the model limit.
+    static final int MAX_FILE_CHARS = 40_000;
+    static final int MAX_TOTAL_CHARS = 300_000;
+    static final int MAX_TREE_ENTRIES = 2_000;
     private static final String TRUNCATED = "\n…(truncated)\n";
 
     private RepositoryContextBuilder() {

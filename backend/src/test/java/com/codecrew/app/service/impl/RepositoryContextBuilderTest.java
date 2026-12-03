@@ -62,15 +62,10 @@ class RepositoryContextBuilderTest {
     void stopsOnceTheTotalBudgetIsSpent() {
         // Arrange
         String content = "y".repeat(RepositoryContextBuilder.MAX_FILE_CHARS);
-        List<ContextFile> files = List.of(
-                new ContextFile("a.txt", content),
-                new ContextFile("b.txt", content),
-                new ContextFile("c.txt", content),
-                new ContextFile("d.txt", content),
-                new ContextFile("e.txt", content),
-                new ContextFile("f.txt", content),
-                new ContextFile("g.txt", content)
-        );
+        int fileCount = RepositoryContextBuilder.MAX_TOTAL_CHARS / RepositoryContextBuilder.MAX_FILE_CHARS + 2;
+        List<ContextFile> files = java.util.stream.IntStream.range(0, fileCount)
+                .mapToObj(index -> new ContextFile("file-" + index + ".txt", content))
+                .toList();
 
         // Act
         String prompt = RepositoryContextBuilder.build("owner/repo", "main", List.of(), files);
